@@ -1,0 +1,2242 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MOTION RUSH - The Ultimate Motion-Based Educational Battle</title>
+    
+    <!-- Google Fonts: Orbitron & Rajdhani untuk nuansa Sci-Fi Arcade -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Three.js untuk Arena 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- Tone.js untuk Efek Suara Arcade & Musik Latar -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <!-- MediaPipe PoseLandmarker (Tasks Vision) untuk Deteksi Multi-Pemain Real-Time -->
+    <script type="module">
+        import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/vision_bundle.mjs";
+        window.MediaPipeVision = { PoseLandmarker, FilesetResolver };
+    </script>
+
+    <style>
+        :root {
+            --red-neon: #ff2a5f;
+            --red-glow: rgba(255, 42, 95, 0.6);
+            --blue-neon: #00d2ff;
+            --blue-glow: rgba(0, 210, 255, 0.6);
+            --bg-dark: #070913;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #030408;
+            color: #ffffff;
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* Kontainer Rasio 16:9 Responsif untuk Proyektor & Layar Lebar */
+        #arcade-cabinet {
+            position: relative;
+            width: min(100vw, 177.78vh);
+            height: min(100vh, 56.25vw);
+            aspect-ratio: 16 / 9;
+            background: radial-gradient(circle at center, #11162b 0%, #05070e 100%);
+            box-shadow: 0 0 60px rgba(0, 210, 255, 0.2), 0 0 60px rgba(255, 42, 95, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* Efek Teks Neon */
+        .text-glow-red {
+            text-shadow: 0 0 10px var(--red-neon), 0 0 25px var(--red-glow);
+        }
+        .text-glow-blue {
+            text-shadow: 0 0 10px var(--blue-neon), 0 0 25px var(--blue-glow);
+        }
+        .text-glow-gold {
+            text-shadow: 0 0 12px #fbbf24, 0 0 28px rgba(251, 191, 36, 0.7);
+        }
+
+        /* Tombol Arcade 3D */
+        .btn-arcade {
+            position: relative;
+            transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            overflow: hidden;
+        }
+        .btn-arcade:hover:not(:disabled) {
+            transform: translateY(-3px) scale(1.02);
+        }
+        .btn-arcade:active:not(:disabled) {
+            transform: translateY(2px) scale(0.98);
+        }
+        .btn-arcade:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        /* Panel Kaca Futuristik */
+        .glass-panel {
+            background: rgba(13, 18, 36, 0.78);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Mirror Video untuk Interaksi Natural di Depan Kamera */
+        .mirror-view {
+            transform: scaleX(-1);
+        }
+
+        /* Animasi Latar Grid Bergerak */
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1; }
+        }
+        .animate-pulse-glow {
+            animation: pulseGlow 2.5s infinite ease-in-out;
+        }
+
+        @keyframes floatTitle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatTitle 3.5s ease-in-out infinite;
+        }
+
+        /* Animasi Splash Screen Futuristik */
+        @keyframes splashZoom {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+        .animate-splash-zoom {
+            animation: splashZoom 9s ease-in-out infinite;
+        }
+
+        @keyframes scanBeam {
+            0% { transform: translateY(-100%); opacity: 0; }
+            25% { opacity: 0.45; }
+            75% { opacity: 0.45; }
+            100% { transform: translateY(100vh); opacity: 0; }
+        }
+        .animate-scan-beam {
+            animation: scanBeam 4.5s linear infinite;
+        }
+
+        @keyframes floatParticle {
+            0%, 100% { transform: translateY(0) scale(1); opacity: 0.4; }
+            50% { transform: translateY(-22px) scale(1.35); opacity: 1; }
+        }
+        .splash-particle {
+            animation: floatParticle 3.2s ease-in-out infinite;
+        }
+
+        /* Canvas 3D Fullscreen di dalam Kabinet */
+        #three-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Layer UI di atas Canvas 3D */
+        .ui-screen {
+            position: absolute;
+            inset: 0;
+            z-index: 10;
+            display: none;
+            flex-direction: column;
+        }
+        .ui-screen.active {
+            display: flex;
+        }
+
+        /* Custom Scrollbar untuk Bank Soal / Panduan */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.3);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.25);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Pemutar Audio Latar Utama (Menggunakan Direct Raw Link GitHub) -->
+<audio id="game-bgm" loop preload="auto" crossorigin="anonymous">
+    <source src="https://raw.githubusercontent.com/simbonnthole-glitch/gamesimple/main/kulakovka-racing-281128.mp3" type="audio/mpeg">
+    <source src="kulakovka-racing-281128.mp3" type="audio/mpeg">
+</audio>
+
+<div id="arcade-cabinet">
+    <!-- Canvas 3D Three.js sebagai Latar & Arena Balap -->
+    <canvas id="three-canvas"></canvas>
+
+    <!-- Notifikasi / Toast Sistem (Pengganti alert) -->
+    <div id="toast-container" class="absolute top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- =====================================================================
+         0. LAYAR SPLASH SCREEN (RASIO 16:9 FIT SCREEN)
+    ====================================================================== -->
+    <section id="screen-splash" class="ui-screen active relative w-full h-full bg-[#05070e] overflow-hidden flex items-center justify-center">
+        <!-- Gambar Splash Screen Fit Screen Utuh Tanpa Terpotong -->
+        <img src="https://i.ibb.co.com/bMvbf17z/Game-Edukasi-Motion-Rush-Arena.png" 
+             alt="Game Edukasi Motion Rush Arena" 
+             onerror="this.src='https://placehold.co/1920x1080/070913/00d2ff?text=MOTION+RUSH+ARENA'"
+             class="w-full h-full object-contain object-center select-none pointer-events-none animate-splash-zoom">
+
+        <!-- Efek AI Vision Scanline & Partikel Energi -->
+        <div class="absolute inset-0 pointer-events-none overflow-hidden">
+            <div class="w-full h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_20px_#00d2ff] animate-scan-beam"></div>
+            <span class="splash-particle absolute top-[22%] left-[18%] w-2 h-2 rounded-full bg-[#ff2a5f] shadow-[0_0_12px_#ff2a5f]" style="animation-delay: 0.2s;"></span>
+            <span class="splash-particle absolute top-[35%] right-[20%] w-2.5 h-2.5 rounded-full bg-[#00d2ff] shadow-[0_0_14px_#00d2ff]" style="animation-delay: 1.1s;"></span>
+            <span class="splash-particle absolute bottom-[30%] left-[28%] w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_12px_#fbbf24]" style="animation-delay: 1.8s;"></span>
+            <span class="splash-particle absolute top-[18%] right-[35%] w-1.5 h-1.5 rounded-full bg-cyan-300 shadow-[0_0_10px_#67e8f9]" style="animation-delay: 2.4s;"></span>
+        </div>
+
+        <!-- Overlay Gradasi Halus di Bagian Bawah agar Tombol Terbaca Jelas -->
+        <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/30 pointer-events-none"></div>
+
+        <!-- Kontrol Audio (Sound On/Off & Volume Decrease/Increase) di Pojok Kanan Atas Splash Screen -->
+        <div class="absolute top-4 right-4 md:top-6 md:right-6 z-20 flex items-center gap-2 glass-panel px-3 py-1.5 rounded-full border border-cyan-400/50 shadow-lg">
+            <button id="btn-splash-audio" onclick="AudioEngine.toggleMute(true)" 
+                    class="hover:bg-white/15 px-2.5 py-1 rounded-full text-xs md:text-sm font-orbitron font-bold flex items-center gap-1.5 text-cyan-100 transition">
+                <span id="splash-audio-icon">🔊</span>
+                <span id="splash-audio-label">SOUND ON</span>
+            </button>
+            <div class="h-4 w-px bg-white/20"></div>
+            <button onclick="AudioEngine.decreaseVolume()" title="Kecilkan Suara"
+                    class="w-7 h-7 rounded-full bg-white/10 hover:bg-cyan-500/30 text-white font-orbitron font-black text-sm flex items-center justify-center transition">
+                −
+            </button>
+            <span id="splash-vol-text" class="text-xs font-orbitron font-bold text-amber-300 min-w-[38px] text-center">50%</span>
+            <button onclick="AudioEngine.increaseVolume()" title="Besarkan Suara"
+                    class="w-7 h-7 rounded-full bg-white/10 hover:bg-cyan-500/30 text-white font-orbitron font-black text-sm flex items-center justify-center transition">
+                +
+            </button>
+        </div>
+
+        <!-- Tombol MULAI di Bagian Bawah Tengah -->
+        <div class="absolute inset-x-0 bottom-6 md:bottom-10 flex justify-center items-center z-20 px-4">
+            <button onclick="GameApp.enterHomeFromSplash()" 
+                    class="btn-arcade font-orbitron font-black text-xl md:text-3xl px-14 py-4 rounded-2xl bg-gradient-to-r from-[#ff2a5f] via-purple-600 to-[#00d2ff] text-white shadow-[0_0_35px_rgba(0,210,255,0.75)] border-2 border-white/60 tracking-widest animate-pulse-glow">
+                ▶ MULAI
+            </button>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         1. LAYAR MENU UTAMA
+    ====================================================================== -->
+    <section id="screen-menu" class="ui-screen justify-between p-6 md:p-10 bg-gradient-to-b from-black/40 via-transparent to-black/70">
+        <!-- Header Atas -->
+        <div class="flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-3 glass-panel px-4 py-2 rounded-full">
+                <span class="w-3 h-3 rounded-full bg-emerald-400 animate-ping"></span>
+                <span class="text-sm font-semibold tracking-wider text-slate-200">AI VISION ENGINE READY • SMK INFORMATIKA EDITION</span>
+            </div>
+            <div class="flex items-center gap-2 glass-panel px-3 py-1.5 rounded-full border border-white/20">
+                <button id="btn-toggle-audio" onclick="AudioEngine.toggleMute()" class="hover:bg-white/10 px-2.5 py-1 rounded-full text-xs md:text-sm font-bold flex items-center gap-1.5 transition">
+                    <span id="audio-icon">🔊</span> <span id="audio-label">AUDIO ON</span>
+                </button>
+                <div class="h-4 w-px bg-white/20"></div>
+                <button onclick="AudioEngine.decreaseVolume()" title="Kecilkan Suara"
+                        class="w-7 h-7 rounded-full bg-white/10 hover:bg-cyan-500/30 text-white font-orbitron font-black text-sm flex items-center justify-center transition">
+                    −
+                </button>
+                <span id="menu-vol-text" class="text-xs font-orbitron font-bold text-amber-300 min-w-[38px] text-center">50%</span>
+                <button onclick="AudioEngine.increaseVolume()" title="Besarkan Suara"
+                        class="w-7 h-7 rounded-full bg-white/10 hover:bg-cyan-500/30 text-white font-orbitron font-black text-sm flex items-center justify-center transition">
+                    +
+                </button>
+            </div>
+        </div>
+
+        <!-- Judul Utama & Slogan -->
+        <div class="flex flex-col items-center text-center my-auto animate-float">
+            <div class="inline-block px-4 py-1 mb-3 rounded-full border border-amber-400/50 bg-amber-500/10 text-amber-300 font-bold text-xs md:text-sm tracking-widest uppercase">
+                THE ULTIMATE MOTION-BASED EDUCATIONAL BATTLE
+            </div>
+            <h1 class="font-orbitron font-black text-5xl md:text-7xl lg:text-8xl tracking-tight leading-none">
+                <span class="text-[#ff2a5f] text-glow-red">MOTION</span>
+                <span class="text-white mx-1">-</span>
+                <span class="text-[#00d2ff] text-glow-blue">RUSH</span>
+            </h1>
+            <p class="mt-4 text-lg md:text-2xl font-bold tracking-widest text-cyan-100 bg-black/50 px-6 py-2 rounded-xl border border-white/10">
+                "GERAKKAN TUBUHMU, TAKLUKKAN TANTANGANNYA!"
+            </p>
+        </div>
+
+        <!-- Baris Tombol Navigasi Utama -->
+        <div class="flex flex-col items-center gap-4 mb-2">
+            <button onclick="GameApp.goToSetup()" class="btn-arcade font-orbitron font-black text-xl md:text-2xl px-12 py-4 rounded-2xl bg-gradient-to-r from-[#ff2a5f] via-purple-600 to-[#00d2ff] text-white shadow-[0_0_30px_rgba(0,210,255,0.5)] border-2 border-white/30">
+                ▶ MULAI GAME
+            </button>
+            
+            <div class="flex flex-wrap justify-center gap-3 md:gap-4">
+                <button onclick="GameApp.openModal('modal-guide')" class="btn-arcade glass-panel hover:bg-white/15 px-6 py-2.5 rounded-xl font-bold text-sm md:text-base border border-cyan-400/40 text-cyan-200">
+                    📖 PANDUAN GERAKAN
+                </button>
+                <button onclick="GameApp.openModal('modal-settings')" class="btn-arcade glass-panel hover:bg-white/15 px-6 py-2.5 rounded-xl font-bold text-sm md:text-base border border-amber-400/40 text-amber-200">
+                    ⚙️ PENGATURAN & SOAL
+                </button>
+                <button onclick="GameApp.openModal('modal-credits')" class="btn-arcade glass-panel hover:bg-white/15 px-6 py-2.5 rounded-xl font-bold text-sm md:text-base border border-pink-400/40 text-pink-200">
+                    🏆 KREDIT
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         2. LAYAR PERSIAPAN PEMAIN & KALIBRASI KAMERA
+    ====================================================================== -->
+    <section id="screen-setup" class="ui-screen p-4 md:p-6 bg-slate-950/85 backdrop-blur-md">
+        <!-- Top Bar -->
+        <div class="flex justify-between items-center mb-3">
+            <button onclick="GameApp.backToMenu()" class="glass-panel hover:bg-white/10 px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-2">
+                ⬅ KEMBALI
+            </button>
+            <div class="text-center">
+                <h2 class="font-orbitron font-extrabold text-xl md:text-2xl text-white tracking-wider">KALIBRASI ARENA & DETEKSI PEMAIN</h2>
+                <p class="text-xs md:text-sm text-slate-300">Berdiri di zona masing-masing hingga status kedua tim berubah menjadi <span class="text-emerald-400 font-bold">SIAP (READY)</span></p>
+            </div>
+            <div id="camera-status-badge" class="glass-panel px-4 py-2 rounded-xl text-xs md:text-sm font-bold text-amber-300 border border-amber-400/30">
+                📷 MENYIAPKAN KAMERA...
+            </div>
+        </div>
+
+        <!-- Area Preview Kamera Utama (16:9) -->
+        <div class="relative flex-1 w-full max-w-5xl mx-auto rounded-2xl overflow-hidden border-2 border-white/20 bg-black shadow-2xl">
+            <video id="webcam-video" autoplay playsinline muted class="w-full h-full object-cover mirror-view"></video>
+            <canvas id="pose-overlay-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+            <!-- Pembatas Zona Merah & Biru -->
+            <div class="absolute inset-0 grid grid-cols-2 pointer-events-none">
+                <!-- Zona Kiri Layar (RED TEAM) -->
+                <div id="zone-red-box" class="border-r-2 border-dashed border-white/40 bg-gradient-to-t from-[#ff2a5f]/30 via-transparent to-[#ff2a5f]/10 flex flex-col justify-between p-4 transition-all">
+                    <div class="flex justify-between items-start">
+                        <div class="bg-[#ff2a5f] text-white font-orbitron font-black px-4 py-1.5 rounded-lg shadow-lg text-sm md:text-lg">
+                            RED TEAM (ZONA KIRI)
+                        </div>
+                        <span id="red-detect-status" class="px-3 py-1 rounded-full text-xs font-bold bg-black/70 text-rose-300 border border-rose-500">
+                            MENCARI PEMAIN...
+                        </span>
+                    </div>
+                    <!-- Siluet Panduan Berdiri -->
+                    <div class="mx-auto my-auto border-2 border-dashed border-[#ff2a5f]/60 rounded-3xl w-44 h-64 md:w-56 md:h-80 flex flex-col items-center justify-center text-center p-2 bg-black/20">
+                        <span class="text-4xl mb-2">🧍</span>
+                        <span class="text-xs font-bold text-rose-200">POSISI PEMAIN MERAH</span>
+                        <span id="red-gesture-preview" class="mt-2 px-2 py-0.5 rounded bg-black/60 text-amber-300 text-xs font-mono">NETRAL</span>
+                    </div>
+                    <div class="text-center text-xs md:text-sm font-bold text-rose-100 bg-black/60 py-1.5 rounded-lg">
+                        Pastikan bahu & kedua tangan terlihat jelas
+                    </div>
+                </div>
+
+                <!-- Zona Kanan Layar (BLUE TEAM) -->
+                <div id="zone-blue-box" class="bg-gradient-to-t from-[#00d2ff]/30 via-transparent to-[#00d2ff]/10 flex flex-col justify-between p-4 transition-all">
+                    <div class="flex justify-between items-start">
+                        <span id="blue-detect-status" class="px-3 py-1 rounded-full text-xs font-bold bg-black/70 text-cyan-300 border border-cyan-500">
+                            MENCARI PEMAIN...
+                        </span>
+                        <div class="bg-[#00d2ff] text-slate-950 font-orbitron font-black px-4 py-1.5 rounded-lg shadow-lg text-sm md:text-lg">
+                            BLUE TEAM (ZONA KANAN)
+                        </div>
+                    </div>
+                    <!-- Siluet Panduan Berdiri -->
+                    <div class="mx-auto my-auto border-2 border-dashed border-[#00d2ff]/60 rounded-3xl w-44 h-64 md:w-56 md:h-80 flex flex-col items-center justify-center text-center p-2 bg-black/20">
+                        <span class="text-4xl mb-2">🧍</span>
+                        <span class="text-xs font-bold text-cyan-200">POSISI PEMAIN BIRU</span>
+                        <span id="blue-gesture-preview" class="mt-2 px-2 py-0.5 rounded bg-black/60 text-amber-300 text-xs font-mono">NETRAL</span>
+                    </div>
+                    <div class="text-center text-xs md:text-sm font-bold text-cyan-100 bg-black/60 py-1.5 rounded-lg">
+                        Pastikan bahu & kedua tangan terlihat jelas
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fallback Pesan Jika Kamera Diblokir / Tidak Tersedia -->
+            <div id="camera-error-panel" class="hidden absolute inset-0 bg-slate-900/95 flex flex-col items-center justify-center p-6 text-center z-20">
+                <div class="text-5xl mb-3">📷⚠️</div>
+                <h3 class="font-orbitron font-bold text-xl text-amber-400 mb-2">KAMERA TIDAK TERDETEKSI / IZIN DITOLAK</h3>
+                <p class="text-slate-300 max-w-md text-sm mb-4">
+                    Pastikan webcam terhubung dan izin kamera diberikan pada browser. Anda juga dapat mengaktifkan <b>Mode Simulasi Keyboard</b> untuk pengujian tanpa kamera.
+                </p>
+                <div class="flex gap-3">
+                    <button onclick="VisionEngine.initCamera()" class="btn-arcade bg-cyan-500 text-slate-950 font-bold px-5 py-2.5 rounded-xl">
+                        🔄 COBA LAGI KAMERA
+                    </button>
+                    <button onclick="GameApp.enableSimulationMode()" class="btn-arcade bg-amber-500 text-slate-950 font-bold px-5 py-2.5 rounded-xl">
+                        ⌨️ AKTIFKAN MODE SIMULASI
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Baris Kontrol Bawah Setup -->
+        <div class="flex flex-wrap justify-between items-center gap-3 mt-3 max-w-5xl mx-auto w-full">
+            <div class="flex items-center gap-2">
+                <button onclick="VisionEngine.calibrateNeutral()" class="btn-arcade glass-panel hover:bg-white/15 px-4 py-2.5 rounded-xl font-bold text-xs md:text-sm border border-emerald-400/50 text-emerald-300">
+                    🎯 KALIBRASI POSISI NETRAL
+                </button>
+                <button id="btn-sim-toggle" onclick="GameApp.enableSimulationMode()" class="btn-arcade glass-panel hover:bg-white/15 px-4 py-2.5 rounded-xl font-bold text-xs md:text-sm border border-amber-400/40 text-amber-200">
+                    ⌨️ MODE SIMULASI (TANPA KAMERA)
+                </button>
+            </div>
+
+            <button id="btn-start-battle" disabled onclick="GameApp.startMatch()" class="btn-arcade font-orbitron font-black text-base md:text-xl px-8 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-[0_0_25px_rgba(16,185,129,0.5)]">
+                🚀 MULAI PERTANDINGAN!
+            </button>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         3. LAYAR ARENA PERTANDINGAN (GAMEPLAY UTAMA)
+    ====================================================================== -->
+    <section id="screen-game" class="ui-screen justify-between p-3 md:p-5 pointer-events-none">
+        <!-- HUD ATAS: Skor RED TEAM | Info Level & Timer | Skor BLUE TEAM -->
+        <div class="grid grid-cols-12 gap-2 md:gap-4 items-center pointer-events-auto">
+            <!-- Panel Skor RED TEAM -->
+            <div class="col-span-4 glass-panel rounded-2xl p-2.5 md:p-3.5 border-l-4 border-[#ff2a5f] flex flex-col justify-between bg-gradient-to-r from-[#ff2a5f]/25 to-transparent">
+                <div class="flex justify-between items-center">
+                    <span class="font-orbitron font-black text-sm md:text-lg text-[#ff2a5f] tracking-wider">RED TEAM</span>
+                    <span id="red-combo-badge" class="px-2 py-0.5 rounded-md bg-[#ff2a5f]/30 border border-[#ff2a5f] text-xs font-bold text-white">COMBO x1</span>
+                </div>
+                <div class="flex items-baseline justify-between mt-1">
+                    <span id="red-score" class="font-orbitron font-black text-2xl md:text-4xl text-white">0</span>
+                    <span class="text-xs md:text-sm text-rose-200 font-semibold">Benar: <b id="red-correct">0</b></span>
+                </div>
+                <!-- Progress Bar Lintasan Merah -->
+                <div class="w-full h-2.5 bg-black/60 rounded-full mt-2 overflow-hidden border border-white/10">
+                    <div id="red-progress-bar" class="h-full bg-gradient-to-r from-rose-600 to-[#ff2a5f] transition-all duration-500" style="width: 5%"></div>
+                </div>
+            </div>
+
+            <!-- Panel Tengah: Level, Nomor Soal & Countdown Timer -->
+            <div class="col-span-4 glass-panel rounded-2xl p-2 md:p-3 text-center border border-white/20 flex flex-col items-center justify-center relative">
+                <div id="level-badge" class="px-3 py-0.5 rounded-full bg-indigo-600/80 border border-indigo-400 text-[10px] md:text-xs font-orbitron font-bold tracking-widest text-white uppercase">
+                    LEVEL 1 – WARM UP
+                </div>
+                <div class="flex items-center gap-3 my-1">
+                    <span id="question-counter" class="text-xs md:text-sm font-bold text-slate-300">SOAL 1/10</span>
+                    <div id="timer-box" class="font-orbitron font-black text-2xl md:text-4xl text-amber-400 text-glow-gold px-3 py-0.5 rounded-xl bg-black/50 border border-amber-400/30">
+                        10
+                    </div>
+                    <button onclick="GameApp.pauseToMenu()" title="Keluar Pertandingan" class="text-xs bg-white/10 hover:bg-rose-500/80 px-2.5 py-1.5 rounded-lg font-bold transition">
+                        ✖
+                    </button>
+                </div>
+                <div id="level-topic" class="text-[11px] md:text-xs text-cyan-300 font-semibold truncate max-w-full">
+                    Materi: Pengenalan Konsep Dasar Koding
+                </div>
+            </div>
+
+            <!-- Panel Skor BLUE TEAM -->
+            <div class="col-span-4 glass-panel rounded-2xl p-2.5 md:p-3.5 border-r-4 border-[#00d2ff] flex flex-col justify-between bg-gradient-to-l from-[#00d2ff]/25 to-transparent">
+                <div class="flex justify-between items-center">
+                    <span id="blue-combo-badge" class="px-2 py-0.5 rounded-md bg-[#00d2ff]/30 border border-[#00d2ff] text-xs font-bold text-white">COMBO x1</span>
+                    <span class="font-orbitron font-black text-sm md:text-lg text-[#00d2ff] tracking-wider">BLUE TEAM</span>
+                </div>
+                <div class="flex items-baseline justify-between mt-1">
+                    <span class="text-xs md:text-sm text-cyan-200 font-semibold">Benar: <b id="blue-correct">0</b></span>
+                    <span id="blue-score" class="font-orbitron font-black text-2xl md:text-4xl text-white">0</span>
+                </div>
+                <!-- Progress Bar Lintasan Biru -->
+                <div class="w-full h-2.5 bg-black/60 rounded-full mt-2 overflow-hidden border border-white/10">
+                    <div id="blue-progress-bar" class="h-full bg-gradient-to-r from-cyan-500 to-[#00d2ff] transition-all duration-500" style="width: 5%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AREA TENGAH: Kotak Pertanyaan & 4 Pilihan Jawaban (Sangat Jelas untuk Proyektor) -->
+        <div class="my-auto w-full max-w-5xl mx-auto flex flex-col gap-3 pointer-events-auto">
+            <!-- Kotak Pertanyaan -->
+            <div id="question-card" class="glass-panel rounded-2xl p-4 md:p-6 border-2 border-white/25 text-center shadow-[0_0_40px_rgba(0,0,0,0.8)] relative overflow-hidden">
+                <div id="sudden-death-banner" class="hidden bg-amber-500 text-slate-950 font-orbitron font-black text-xs py-1 tracking-widest uppercase mb-2 rounded">
+                    ⚡ BABAK SUDDEN DEATH – PENENTU JUARA! ⚡
+                </div>
+                <h2 id="question-text" class="text-lg md:text-2xl lg:text-3xl font-bold text-white leading-snug">
+                    Memuat pertanyaan...
+                </h2>
+            </div>
+
+            <!-- 4 Pilihan Jawaban (A, B, C, D) dengan Ikon Gerakan -->
+            <div class="grid grid-cols-2 gap-2.5 md:gap-4">
+                <!-- Pilihan A -->
+                <div id="opt-card-A" class="glass-panel rounded-xl p-3 md:p-4 border-2 border-white/15 flex items-center justify-between transition-all duration-200">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 md:w-11 md:h-11 rounded-xl bg-indigo-600 font-orbitron font-black text-lg md:text-xl flex items-center justify-center shrink-0">A</span>
+                        <span id="opt-text-A" class="text-sm md:text-lg lg:text-xl font-bold text-slate-100">Pilihan A</span>
+                    </div>
+                    <div class="flex flex-col items-end shrink-0 ml-2">
+                        <span class="text-lg md:text-xl">🙋‍♂️</span>
+                        <span class="text-[10px] font-bold text-cyan-300 uppercase">Tangan Kiri</span>
+                        <div class="flex gap-1 mt-1">
+                            <span id="badge-red-A" class="hidden px-1.5 py-0.5 rounded bg-[#ff2a5f] text-[10px] font-black">RED</span>
+                            <span id="badge-blue-A" class="hidden px-1.5 py-0.5 rounded bg-[#00d2ff] text-slate-950 text-[10px] font-black">BLUE</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pilihan B -->
+                <div id="opt-card-B" class="glass-panel rounded-xl p-3 md:p-4 border-2 border-white/15 flex items-center justify-between transition-all duration-200">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 md:w-11 md:h-11 rounded-xl bg-indigo-600 font-orbitron font-black text-lg md:text-xl flex items-center justify-center shrink-0">B</span>
+                        <span id="opt-text-B" class="text-sm md:text-lg lg:text-xl font-bold text-slate-100">Pilihan B</span>
+                    </div>
+                    <div class="flex flex-col items-end shrink-0 ml-2">
+                        <span class="text-lg md:text-xl">🙋‍♀️</span>
+                        <span class="text-[10px] font-bold text-cyan-300 uppercase">Tangan Kanan</span>
+                        <div class="flex gap-1 mt-1">
+                            <span id="badge-red-B" class="hidden px-1.5 py-0.5 rounded bg-[#ff2a5f] text-[10px] font-black">RED</span>
+                            <span id="badge-blue-B" class="hidden px-1.5 py-0.5 rounded bg-[#00d2ff] text-slate-950 text-[10px] font-black">BLUE</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pilihan C -->
+                <div id="opt-card-C" class="glass-panel rounded-xl p-3 md:p-4 border-2 border-white/15 flex items-center justify-between transition-all duration-200">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 md:w-11 md:h-11 rounded-xl bg-indigo-600 font-orbitron font-black text-lg md:text-xl flex items-center justify-center shrink-0">C</span>
+                        <span id="opt-text-C" class="text-sm md:text-lg lg:text-xl font-bold text-slate-100">Pilihan C</span>
+                    </div>
+                    <div class="flex flex-col items-end shrink-0 ml-2">
+                        <span class="text-lg md:text-xl">🙌</span>
+                        <span class="text-[10px] font-bold text-cyan-300 uppercase">Kedua Tangan</span>
+                        <div class="flex gap-1 mt-1">
+                            <span id="badge-red-C" class="hidden px-1.5 py-0.5 rounded bg-[#ff2a5f] text-[10px] font-black">RED</span>
+                            <span id="badge-blue-C" class="hidden px-1.5 py-0.5 rounded bg-[#00d2ff] text-slate-950 text-[10px] font-black">BLUE</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pilihan D -->
+                <div id="opt-card-D" class="glass-panel rounded-xl p-3 md:p-4 border-2 border-white/15 flex items-center justify-between transition-all duration-200">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 md:w-11 md:h-11 rounded-xl bg-indigo-600 font-orbitron font-black text-lg md:text-xl flex items-center justify-center shrink-0">D</span>
+                        <span id="opt-text-D" class="text-sm md:text-lg lg:text-xl font-bold text-slate-100">Pilihan D</span>
+                    </div>
+                    <div class="flex flex-col items-end shrink-0 ml-2">
+                        <span class="text-lg md:text-xl">🙆</span>
+                        <span class="text-[10px] font-bold text-cyan-300 uppercase">Kepala Miring Kiri</span>
+                        <div class="flex gap-1 mt-1">
+                            <span id="badge-red-D" class="hidden px-1.5 py-0.5 rounded bg-[#ff2a5f] text-[10px] font-black">RED</span>
+                            <span id="badge-blue-D" class="hidden px-1.5 py-0.5 rounded bg-[#00d2ff] text-slate-950 text-[10px] font-black">BLUE</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- HUD BAWAH: Mini Kamera Monitor & Status Gerakan Real-Time -->
+        <div class="flex justify-between items-end gap-3 pointer-events-auto">
+            <!-- Status Gerakan RED TEAM -->
+            <div class="glass-panel px-3 py-2 rounded-xl border border-[#ff2a5f]/50 flex items-center gap-3 w-64">
+                <div class="w-3 h-3 rounded-full bg-[#ff2a5f]" id="red-live-dot"></div>
+                <div class="overflow-hidden">
+                    <div class="text-[10px] text-rose-300 font-bold uppercase">STATUS RED TEAM</div>
+                    <div id="red-live-action" class="text-xs md:text-sm font-bold text-white truncate">SIAP MENJAWAB</div>
+                </div>
+            </div>
+
+            <!-- Picture-in-Picture Webcam Mini + Panduan Simulasi -->
+            <div class="flex flex-col items-center">
+                <div id="sim-controls-hint" class="hidden mb-1 px-3 py-0.5 rounded-full bg-amber-500/90 text-slate-950 text-[11px] font-bold">
+                    SIMULASI: RED [A,S,D,W] | BLUE [J,K,L,I]
+                </div>
+                <div class="relative w-44 h-24 md:w-56 md:h-32 rounded-xl overflow-hidden border-2 border-white/30 bg-black shadow-lg">
+                    <canvas id="mini-cam-canvas" class="w-full h-full object-cover"></canvas>
+                    <div class="absolute inset-y-0 left-1/2 w-0.5 bg-white/40"></div>
+                </div>
+            </div>
+
+            <!-- Status Gerakan BLUE TEAM -->
+            <div class="glass-panel px-3 py-2 rounded-xl border border-[#00d2ff]/50 flex items-center justify-end gap-3 w-64 text-right">
+                <div class="overflow-hidden">
+                    <div class="text-[10px] text-cyan-300 font-bold uppercase">STATUS BLUE TEAM</div>
+                    <div id="blue-live-action" class="text-xs md:text-sm font-bold text-white truncate">SIAP MENJAWAB</div>
+                </div>
+                <div class="w-3 h-3 rounded-full bg-[#00d2ff]" id="blue-live-dot"></div>
+            </div>
+        </div>
+
+        <!-- Overlay Transisi Level / Feedback Ronde -->
+        <div id="round-overlay" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-30 flex flex-col items-center justify-center text-center p-6 pointer-events-auto">
+            <div id="overlay-subtitle" class="text-amber-400 font-orbitron font-bold text-sm md:text-lg tracking-widest uppercase mb-1">
+                LEVEL SELESAI!
+            </div>
+            <h2 id="overlay-title" class="font-orbitron font-black text-3xl md:text-6xl text-white mb-3">
+                LEVEL 2 – CODE RUNNER
+            </h2>
+            <p id="overlay-desc" class="text-slate-200 text-base md:text-xl max-w-xl mb-4">
+                Tantangan Algoritma & Computational Thinking! Bersiaplah!
+            </p>
+            <div id="overlay-explanation" class="glass-panel px-6 py-3 rounded-xl border border-emerald-400/40 text-emerald-200 text-sm md:text-base max-w-2xl">
+                Pembahasan jawaban muncul di sini...
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         4. LAYAR HASIL AKHIR & PODIUM KEMENANGAN
+    ====================================================================== -->
+    <section id="screen-results" class="ui-screen justify-between p-6 md:p-8 bg-slate-950/90 backdrop-blur-md">
+        <canvas id="confetti-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+        <div class="relative z-10 text-center">
+            <div class="inline-block px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 font-orbitron font-bold text-xs tracking-widest mb-2">
+                🏆 PERTANDINGAN SELESAI • DIGITAL TROPHY 🏆
+            </div>
+            <h1 id="winner-headline" class="font-orbitron font-black text-4xl md:text-6xl text-white text-glow-gold">
+                JUARA 1: RED TEAM!
+            </h1>
+            <p id="winner-tagline" class="text-slate-300 text-sm md:text-lg mt-1">
+                Kecepatan berpikir dan ketepatan gerak yang luar biasa!
+            </p>
+        </div>
+
+        <!-- Kartu Perbandingan Statistik Kedua Tim -->
+        <div class="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 max-w-4xl mx-auto w-full my-auto">
+            <!-- Kartu Statistik RED TEAM -->
+            <div id="result-card-red" class="glass-panel rounded-2xl p-5 border-2 border-[#ff2a5f] bg-gradient-to-br from-[#ff2a5f]/20 to-transparent">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="font-orbitron font-black text-2xl text-[#ff2a5f]">RED TEAM</h3>
+                    <span id="badge-rank-red" class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-orbitron font-black text-xs">👑 JUARA 1</span>
+                </div>
+                <div class="font-orbitron font-black text-4xl md:text-5xl text-white mb-4" id="final-red-score">0</div>
+                <div class="grid grid-cols-3 gap-2 text-center bg-black/40 p-3 rounded-xl">
+                    <div>
+                        <div class="text-xs text-slate-400">Benar</div>
+                        <div class="font-bold text-lg text-white" id="final-red-correct">0/10</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-400">Akurasi</div>
+                        <div class="font-bold text-lg text-emerald-400" id="final-red-acc">0%</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-400">Bonus Skor</div>
+                        <div class="font-bold text-lg text-amber-300" id="final-red-bonus">+0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kartu Statistik BLUE TEAM -->
+            <div id="result-card-blue" class="glass-panel rounded-2xl p-5 border-2 border-[#00d2ff] bg-gradient-to-br from-[#00d2ff]/20 to-transparent">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="font-orbitron font-black text-2xl text-[#00d2ff]">BLUE TEAM</h3>
+                    <span id="badge-rank-blue" class="px-3 py-1 rounded-full bg-slate-700 text-white font-orbitron font-bold text-xs">RUNNER UP</span>
+                </div>
+                <div class="font-orbitron font-black text-4xl md:text-5xl text-white mb-4" id="final-blue-score">0</div>
+                <div class="grid grid-cols-3 gap-2 text-center bg-black/40 p-3 rounded-xl">
+                    <div>
+                        <div class="text-xs text-slate-400">Benar</div>
+                        <div class="font-bold text-lg text-white" id="final-blue-correct">0/10</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-400">Akurasi</div>
+                        <div class="font-bold text-lg text-emerald-400" id="final-blue-acc">0%</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-400">Bonus Skor</div>
+                        <div class="font-bold text-lg text-amber-300" id="final-blue-bonus">+0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tombol Aksi Akhir -->
+        <div class="relative z-10 flex flex-wrap justify-center gap-3 md:gap-4">
+            <button onclick="GameApp.startMatch()" class="btn-arcade font-orbitron font-bold px-7 py-3 rounded-xl bg-gradient-to-r from-[#ff2a5f] to-[#00d2ff] text-white shadow-lg">
+                🔄 MAIN LAGI
+            </button>
+            <button onclick="GameApp.openModal('modal-review')" class="btn-arcade glass-panel hover:bg-white/15 px-6 py-3 rounded-xl font-bold border border-emerald-400/50 text-emerald-300">
+                📊 LIHAT HASIL PERTANDINGAN
+            </button>
+            <button onclick="GameApp.backToMenu()" class="btn-arcade glass-panel hover:bg-white/15 px-6 py-3 rounded-xl font-bold border border-white/25 text-white">
+                🏠 KEMBALI KE MENU
+            </button>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         5. MODAL PANDUAN GERAKAN
+    ====================================================================== -->
+    <div id="modal-guide" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl max-w-3xl w-full p-6 border border-cyan-400/40 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-white/15 pb-3 mb-4">
+                <h3 class="font-orbitron font-black text-xl md:text-2xl text-cyan-300">📖 PANDUAN KONTROL GERAKAN</h3>
+                <button onclick="GameApp.closeModal('modal-guide')" class="text-slate-400 hover:text-white text-2xl font-bold">✕</button>
+            </div>
+            
+            <p class="text-slate-300 text-sm mb-4">
+                Berdirilah bersebelahan di depan kamera. <b>RED TEAM</b> berada di sisi kiri layar, dan <b>BLUE TEAM</b> berada di sisi kanan layar. Gunakan gerakan tubuh berikut untuk menjawab soal:
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <div class="bg-white/5 p-3.5 rounded-xl border border-white/10 flex items-center gap-3">
+                    <span class="text-3xl">🙋‍♂️</span>
+                    <div>
+                        <div class="font-orbitron font-bold text-amber-300">PILIH JAWABAN A</div>
+                        <div class="text-sm text-slate-200">Angkat <b>Tangan Kiri</b> ke atas bahu</div>
+                    </div>
+                </div>
+                <div class="bg-white/5 p-3.5 rounded-xl border border-white/10 flex items-center gap-3">
+                    <span class="text-3xl">🙋‍♀️</span>
+                    <div>
+                        <div class="font-orbitron font-bold text-amber-300">PILIH JAWABAN B</div>
+                        <div class="text-sm text-slate-200">Angkat <b>Tangan Kanan</b> ke atas bahu</div>
+                    </div>
+                </div>
+                <div class="bg-white/5 p-3.5 rounded-xl border border-white/10 flex items-center gap-3">
+                    <span class="text-3xl">🙌</span>
+                    <div>
+                        <div class="font-orbitron font-bold text-amber-300">PILIH JAWABAN C</div>
+                        <div class="text-sm text-slate-200">Angkat <b>Kedua Tangan</b> secara bersamaan</div>
+                    </div>
+                </div>
+                <div class="bg-white/5 p-3.5 rounded-xl border border-white/10 flex items-center gap-3">
+                    <span class="text-3xl">🙆</span>
+                    <div>
+                        <div class="font-orbitron font-bold text-amber-300">PILIH JAWABAN D</div>
+                        <div class="text-sm text-slate-200">Miringkan <b>Kepala ke Kiri</b> (sekitar 20°)</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-indigo-950/60 border border-indigo-400/30 p-3.5 rounded-xl text-xs md:text-sm text-indigo-200">
+                <b>⚠️ Aturan Penting:</b> Setelah memilih jawaban, kembalikan posisi tubuh ke <b>POSISI NETRAL</b> (tangan turun & kepala tegak) sebelum soal berikutnya dimulai. Pemrosesan kamera berjalan 100% lokal di browser dan tidak merekam video.
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         6. MODAL PENGATURAN & EDITOR BANK SOAL GURU
+    ====================================================================== -->
+    <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl max-w-3xl w-full p-6 border border-amber-400/40 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-white/15 pb-3 mb-4">
+                <h3 class="font-orbitron font-black text-xl md:text-2xl text-amber-300">⚙️ PENGATURAN SISTEM & BANK SOAL</h3>
+                <button onclick="GameApp.closeModal('modal-settings')" class="text-slate-400 hover:text-white text-2xl font-bold">✕</button>
+            </div>
+
+            <!-- Pengaturan Deteksi & Waktu -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div class="bg-white/5 p-4 rounded-xl border border-white/10">
+                    <label class="block text-sm font-bold text-slate-200 mb-1">
+                        Sensitivitas Deteksi Gerakan: <span id="sens-val" class="text-cyan-400">Sedang (1.0x)</span>
+                    </label>
+                    <input id="input-sensitivity" type="range" min="0.6" max="1.5" step="0.1" value="1.0" oninput="GameApp.updateSettings()" class="w-full accent-cyan-400">
+                    <p class="text-xs text-slate-400 mt-1">Nilai lebih tinggi membuat gerakan kecil lebih mudah terdeteksi.</p>
+                </div>
+
+                <div class="bg-white/5 p-4 rounded-xl border border-white/10">
+                    <label class="block text-sm font-bold text-slate-200 mb-1">
+                        Durasi Waktu Per Soal: <span id="time-val" class="text-amber-400">10 Detik</span>
+                    </label>
+                    <input id="input-timer" type="range" min="5" max="20" step="1" value="10" oninput="GameApp.updateSettings()" class="w-full accent-amber-400">
+                    <p class="text-xs text-slate-400 mt-1">Waktu hitung mundur siswa untuk menjawab setiap pertanyaan.</p>
+                </div>
+            </div>
+
+            <!-- Editor Tambah Pertanyaan Kustom untuk Guru -->
+            <div class="bg-slate-900/80 p-4 rounded-xl border border-white/15">
+                <h4 class="font-orbitron font-bold text-sm text-emerald-300 mb-3">➕ TAMBAH PERTANYAAN KUSTOM (MATERI KELAS X SMK)</h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-sm">
+                    <select id="custom-level" class="bg-slate-800 border border-white/20 rounded-lg px-3 py-2 text-white">
+                        <option value="1">Level 1 – Warm Up (Konsep Koding)</option>
+                        <option value="2">Level 2 – Code Runner (Algoritma & CT)</option>
+                        <option value="3">Level 3 – Logic Master (Variabel & Logika)</option>
+                        <option value="4">Level 4 – AI Challenger (Konsep AI & ML)</option>
+                        <option value="5">Level 5 – Final Rush (Tantangan Akhir)</option>
+                    </select>
+                    <select id="custom-answer" class="bg-slate-800 border border-white/20 rounded-lg px-3 py-2 text-white">
+                        <option value="A">Jawaban Benar: A</option>
+                        <option value="B">Jawaban Benar: B</option>
+                        <option value="C">Jawaban Benar: C</option>
+                        <option value="D">Jawaban Benar: D</option>
+                    </select>
+                    <input id="custom-q" type="text" placeholder="Tulis teks pertanyaan di sini..." class="md:col-span-2 bg-slate-800 border border-white/20 rounded-lg px-3 py-2 text-white">
+                    <input id="custom-a" type="text" placeholder="Pilihan A" class="bg-slate-800 border border-white/20 rounded-lg px-3 py-2 text-white">
+                    <input id="custom-b" type="text" placeholder="Pilihan B" class="bg-slate-800 border border-white/20 rounded-lg px-3 py-2 text-white">
+                    <input id="custom-c" type="text" placeholder="Pilihan C" class="bg-slate-800 border border-white/20 rounded-lg px-3 py-2 text-white">
+                    <input id="custom-d" type="text" placeholder="Pilihan D" class="bg-slate-800 border border-white/20 rounded-lg px-3 py-2 text-white">
+                </div>
+                <div class="flex justify-between items-center mt-3">
+                    <span id="total-questions-info" class="text-xs text-slate-400">Total Bank Soal: 15 Pertanyaan</span>
+                    <button onclick="QuestionBank.addCustomQuestion()" class="btn-arcade bg-emerald-500 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs">
+                        SIMPAN PERTANYAAN
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         7. MODAL REVIEW HASIL PERTANDINGAN
+    ====================================================================== -->
+    <div id="modal-review" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl max-w-4xl w-full p-6 border border-emerald-400/40 max-h-[85vh] flex flex-col">
+            <div class="flex justify-between items-center border-b border-white/15 pb-3 mb-4">
+                <h3 class="font-orbitron font-black text-xl text-emerald-300">📊 REKAP JAWABAN PERTANDINGAN</h3>
+                <button onclick="GameApp.closeModal('modal-review')" class="text-slate-400 hover:text-white text-2xl font-bold">✕</button>
+            </div>
+            <div id="review-list" class="overflow-y-auto space-y-2.5 pr-2 text-sm">
+                <!-- Diisi secara dinamis setelah pertandingan -->
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         8. MODAL KREDIT
+    ====================================================================== -->
+    <div id="modal-credits" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl max-w-lg w-full p-6 border border-pink-400/40 text-center">
+            <div class="flex justify-between items-center border-b border-white/15 pb-3 mb-4">
+                <h3 class="font-orbitron font-black text-xl text-pink-300">🏆 KREDIT PENGEMBANG</h3>
+                <button onclick="GameApp.closeModal('modal-credits')" class="text-slate-400 hover:text-white text-2xl font-bold">✕</button>
+            </div>
+            <div class="font-orbitron font-black text-2xl text-white mb-1">MOTION RUSH</div>
+            <p class="text-xs text-cyan-300 tracking-widest uppercase mb-4">Educational Motion Arcade Battle</p>
+            <p class="text-sm text-slate-300 leading-relaxed mb-4">
+                Dikembangkan sebagai media pembelajaran interaktif berbasis <b>Artificial Intelligence & Computer Vision</b> untuk mata pelajaran <b>Koding dan Kecerdasan Artifisial Kelas X SMK</b>.
+            </p>
+            <div class="bg-white/5 rounded-xl p-3 text-xs text-slate-400 space-y-1">
+                <div>• AI Pose Detection: MediaPipe Tasks Vision (Multi-Pose)</div>
+                <div>• 3D Graphics Engine: Three.js WebGL Arcade Renderer</div>
+                <div>• Audio Synthesizer: Tone.js Interactive Sound Engine</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =========================================================================
+     LOGIKA UTAMA APLIKASI (AUDIO, 3D ENGINE, VISION AI, BANK SOAL, GAMEPLAY)
+========================================================================== -->
+<script>
+/**
+ * 1. SISTEM UTILITAS & NOTIFIKASI TOAST
+ */
+function showToast(message, type = 'info') {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    const colors = {
+        info: 'border-cyan-400 bg-slate-900/95 text-cyan-100',
+        success: 'border-emerald-400 bg-emerald-950/95 text-emerald-100',
+        warn: 'border-amber-400 bg-amber-950/95 text-amber-100',
+        error: 'border-rose-500 bg-rose-950/95 text-rose-100'
+    };
+    toast.className = `px-5 py-2.5 rounded-xl border ${colors[type] || colors.info} font-bold text-sm shadow-xl transition-all duration-300`;
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-10px)';
+        setTimeout(() => toast.remove(), 300);
+    }, 2800);
+}
+
+/**
+ * 2. AUDIO ENGINE (Backsound Musik Game & Procedural Arcade SFX)
+ */
+const AudioEngine = {
+    muted: false,
+    volume: 0.5, // Skala 0.0 - 1.0 (Default 50%)
+    initialized: false,
+    synth: null,
+    bgmAudio: null,
+    _duckTimeout: null,
+
+    getBgmElement() {
+        if (!this.bgmAudio) {
+            this.bgmAudio = document.getElementById('game-bgm');
+            if (this.bgmAudio) {
+                this.bgmAudio.loop = true;
+                this.bgmAudio.volume = this.volume;
+            }
+        }
+        return this.bgmAudio;
+    },
+
+    async init(startBgm = true) {
+        const bgm = this.getBgmElement();
+        if (bgm) {
+            bgm.muted = this.muted;
+            bgm.volume = this.muted ? 0 : this.volume;
+            if (startBgm && !this.muted && bgm.paused) {
+                bgm.play().catch(err => {
+                    console.warn("Backsound menunggu interaksi pengguna:", err);
+                });
+            }
+        }
+
+        if (!this.initialized && typeof Tone !== 'undefined') {
+            try {
+                await Tone.start();
+                this.synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.01, decay: 0.15, sustain: 0.1, release: 0.3 }
+                }).toDestination();
+                this.applySfxVolume();
+                this.initialized = true;
+            } catch (e) {
+                console.warn("Tone SFX menunggu interaksi:", e);
+            }
+        }
+        this.updateUI();
+    },
+
+    applySfxVolume() {
+        if (typeof Tone !== 'undefined') {
+            Tone.Destination.mute = this.muted || this.volume <= 0;
+            if (this.synth) {
+                // Konversi skala linear 0..1 ke decibel (-36 dB s.d. 0 dB)
+                const db = this.volume <= 0.01 ? -60 : -30 + (this.volume * 30);
+                this.synth.volume.value = db;
+            }
+        }
+    },
+
+    updateUI() {
+        const isOff = this.muted || this.volume <= 0;
+        const icon = isOff ? '🔇' : (this.volume < 0.4 ? '🔉' : '🔊');
+        const pctText = isOff ? '0%' : `${Math.round(this.volume * 100)}%`;
+
+        const menuIcon = document.getElementById('audio-icon');
+        const menuLabel = document.getElementById('audio-label');
+        const menuVol = document.getElementById('menu-vol-text');
+        const splashIcon = document.getElementById('splash-audio-icon');
+        const splashLabel = document.getElementById('splash-audio-label');
+        const splashVol = document.getElementById('splash-vol-text');
+
+        if (menuIcon) menuIcon.textContent = icon;
+        if (menuLabel) menuLabel.textContent = isOff ? 'AUDIO OFF' : 'AUDIO ON';
+        if (menuVol) menuVol.textContent = pctText;
+        if (splashIcon) splashIcon.textContent = icon;
+        if (splashLabel) splashLabel.textContent = isOff ? 'SOUND OFF' : 'SOUND ON';
+        if (splashVol) splashVol.textContent = pctText;
+    },
+
+    async toggleMute(fromSplash = false) {
+        const bgm = this.getBgmElement();
+        this.muted = !this.muted;
+
+        if (!this.muted && this.volume <= 0) {
+            this.volume = 0.5;
+        }
+
+        if (bgm) {
+            bgm.muted = this.muted;
+            bgm.volume = this.muted ? 0 : this.volume;
+            if (!this.muted) {
+                bgm.play().catch(() => {});
+            } else {
+                bgm.pause();
+            }
+        }
+
+        this.applySfxVolume();
+        this.updateUI();
+
+        if (!this.muted) {
+            await this.init(true);
+            if (fromSplash) this.playSelect();
+        }
+    },
+
+    async increaseVolume() {
+        this.muted = false;
+        this.volume = Math.min(1.0, Math.round((this.volume + 0.1) * 10) / 10);
+
+        const bgm = this.getBgmElement();
+        if (bgm) {
+            bgm.muted = false;
+            bgm.volume = this.volume;
+            if (bgm.paused) bgm.play().catch(() => {});
+        }
+
+        this.applySfxVolume();
+        this.updateUI();
+        await this.init(true);
+        this.playClick();
+    },
+
+    async decreaseVolume() {
+        this.volume = Math.max(0.0, Math.round((this.volume - 0.1) * 10) / 10);
+        if (this.volume <= 0) {
+            this.muted = true;
+        }
+
+        const bgm = this.getBgmElement();
+        if (bgm) {
+            bgm.muted = this.muted;
+            bgm.volume = this.muted ? 0 : this.volume;
+            if (this.muted) {
+                bgm.pause();
+            } else if (bgm.paused) {
+                bgm.play().catch(() => {});
+            }
+        }
+
+        this.applySfxVolume();
+        this.updateUI();
+        if (!this.muted) {
+            await this.init(true);
+            this.playClick();
+        }
+    },
+
+    duckBgm(durationMs = 500) {
+        const bgm = this.getBgmElement();
+        if (!bgm || this.muted || this.volume <= 0) return;
+        bgm.volume = Math.max(0.05, this.volume * 0.4);
+        clearTimeout(this._duckTimeout);
+        this._duckTimeout = setTimeout(() => {
+            if (bgm && !this.muted) bgm.volume = this.volume;
+        }, durationMs);
+    },
+
+    playClick() {
+        if (this.muted || this.volume <= 0) return;
+        this.init(false).then(() => {
+            this.synth?.triggerAttackRelease("C5", "32n");
+        });
+    },
+
+    playSelect() {
+        if (this.muted || this.volume <= 0) return;
+        this.init(false).then(() => {
+            this.synth?.triggerAttackRelease("E5", "16n");
+        });
+    },
+
+    playCorrect() {
+        if (this.muted || this.volume <= 0) return;
+        this.duckBgm(600);
+        this.init(false).then(() => {
+            const now = Tone.now();
+            this.synth?.triggerAttackRelease("C5", "16n", now);
+            this.synth?.triggerAttackRelease("E5", "16n", now + 0.08);
+            this.synth?.triggerAttackRelease("G5", "16n", now + 0.16);
+            this.synth?.triggerAttackRelease("C6", "8n", now + 0.24);
+        });
+    },
+
+    playWrong() {
+        if (this.muted || this.volume <= 0) return;
+        this.duckBgm(500);
+        this.init(false).then(() => {
+            const now = Tone.now();
+            this.synth?.triggerAttackRelease("F3", "8n", now);
+            this.synth?.triggerAttackRelease("D3", "4n", now + 0.15);
+        });
+    },
+
+    playTick(urgent = false) {
+        if (this.muted || this.volume <= 0) return;
+        this.init(false).then(() => {
+            this.synth?.triggerAttackRelease(urgent ? "A5" : "G4", "32n");
+        });
+    },
+
+    playVictory() {
+        if (this.muted || this.volume <= 0) return;
+        this.duckBgm(1000);
+        this.init(false).then(() => {
+            const notes = ["C5", "E5", "G5", "C6", "G5", "C6"];
+            const times = [0, 0.12, 0.24, 0.36, 0.52, 0.68];
+            const now = Tone.now();
+            notes.forEach((n, i) => {
+                this.synth?.triggerAttackRelease(n, "8n", now + times[i]);
+            });
+        });
+    }
+};
+
+/**
+ * 3. THREE.JS 3D ARCADE ARENA ENGINE
+ */
+const Arena3D = {
+    scene: null,
+    camera: null,
+    renderer: null,
+    redRacer: null,
+    blueRacer: null,
+    gridHelper: null,
+    particles: null,
+    redTargetZ: 18,
+    blueTargetZ: 18,
+    redBoost: 0,
+    blueBoost: 0,
+    themeColors: [
+        { bg: 0x070a18, grid: 0x00d2ff, fog: 0x070a18 }, // Level 1
+        { bg: 0x09061c, grid: 0xa855f7, fog: 0x09061c }, // Level 2
+        { bg: 0x041418, grid: 0x10b981, fog: 0x041418 }, // Level 3
+        { bg: 0x180716, grid: 0xf43f5e, fog: 0x180716 }, // Level 4
+        { bg: 0x170e04, grid: 0xf59e0b, fog: 0x170e04 }  // Level 5
+    ],
+
+    init() {
+        const canvas = document.getElementById('three-canvas');
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x070a18);
+        this.scene.fog = new THREE.FogExp2(0x070a18, 0.028);
+
+        this.camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.1, 200);
+        this.camera.position.set(0, 7.5, 25);
+        this.camera.lookAt(0, 1.5, 0);
+
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+
+        // Pencahayaan Arena
+        const ambient = new THREE.AmbientLight(0xffffff, 0.65);
+        this.scene.add(ambient);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+        dirLight.position.set(5, 15, 10);
+        this.scene.add(dirLight);
+
+        // Lantai Grid Futuristik
+        this.gridHelper = new THREE.GridHelper(80, 40, 0x00d2ff, 0x1e293b);
+        this.scene.add(this.gridHelper);
+
+        // Dua Jalur Balap (Kiri Merah, Kanan Biru)
+        const trackGeo = new THREE.PlaneGeometry(3.2, 50);
+        const redTrackMat = new THREE.MeshBasicMaterial({ color: 0xff2a5f, transparent: true, opacity: 0.18, side: THREE.DoubleSide });
+        const blueTrackMat = new THREE.MeshBasicMaterial({ color: 0x00d2ff, transparent: true, opacity: 0.18, side: THREE.DoubleSide });
+
+        const redTrack = new THREE.Mesh(trackGeo, redTrackMat);
+        redTrack.rotation.x = -Math.PI / 2;
+        redTrack.position.set(-2.6, 0.02, -2);
+        this.scene.add(redTrack);
+
+        const blueTrack = new THREE.Mesh(trackGeo, blueTrackMat);
+        blueTrack.rotation.x = -Math.PI / 2;
+        blueTrack.position.set(2.6, 0.02, -2);
+        this.scene.add(blueTrack);
+
+        // Garis FINISH di Ujung Lintasan (z = -20)
+        const finishGeo = new THREE.BoxGeometry(10, 0.2, 0.8);
+        const finishMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+        const finishLine = new THREE.Mesh(finishGeo, finishMat);
+        finishLine.position.set(0, 0.1, -20);
+        this.scene.add(finishLine);
+
+        // Gerbang Neon di Sepanjang Lintasan
+        for (let z = 14; z >= -20; z -= 8.5) {
+            const archGeo = new THREE.TorusGeometry(5.5, 0.08, 8, 32, Math.PI);
+            const archMat = new THREE.MeshBasicMaterial({ color: z === -20 ? 0xfbbf24 : 0x38bdf8 });
+            const arch = new THREE.Mesh(archGeo, archMat);
+            arch.position.set(0, 0, z);
+            this.scene.add(arch);
+        }
+
+        // Buat Avatar 3D Pembalap RED & BLUE
+        this.redRacer = this.createRacerAvatar(0xff2a5f);
+        this.redRacer.position.set(-2.6, 0, 18);
+        this.scene.add(this.redRacer);
+
+        this.blueRacer = this.createRacerAvatar(0x00d2ff);
+        this.blueRacer.position.set(2.6, 0, 18);
+        this.scene.add(this.blueRacer);
+
+        // Partikel Kecepatan Bintang
+        const partGeo = new THREE.BufferGeometry();
+        const count = 300;
+        const positions = new Float32Array(count * 3);
+        for (let i = 0; i < count * 3; i += 3) {
+            positions[i] = (Math.random() - 0.5) * 40;
+            positions[i + 1] = Math.random() * 15;
+            positions[i + 2] = (Math.random() - 0.5) * 60;
+        }
+        partGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const partMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.18 });
+        this.particles = new THREE.Points(partGeo, partMat);
+        this.scene.add(this.particles);
+
+        this.animate();
+    },
+
+    createRacerAvatar(hexColor) {
+        const group = new THREE.Group();
+
+        // Badan Robot Hover
+        const bodyGeo = new THREE.CylinderGeometry(0.55, 0.75, 1.4, 16);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: hexColor, metalness: 0.6, roughness: 0.25 });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.position.y = 1.0;
+        group.add(body);
+
+        // Kepala Futuristik
+        const headGeo = new THREE.BoxGeometry(0.85, 0.75, 0.85);
+        const headMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.4, roughness: 0.2 });
+        const head = new THREE.Mesh(headGeo, headMat);
+        head.position.y = 2.15;
+        group.add(head);
+
+        // Visor Neon
+        const visorGeo = new THREE.BoxGeometry(0.75, 0.25, 0.15);
+        const visorMat = new THREE.MeshBasicMaterial({ color: hexColor });
+        const visor = new THREE.Mesh(visorGeo, visorMat);
+        visor.position.set(0, 2.18, -0.42);
+        group.add(visor);
+
+        // Cincin Hover Bawah
+        const ringGeo = new THREE.TorusGeometry(0.8, 0.08, 12, 24);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.25;
+        group.add(ring);
+
+        return group;
+    },
+
+    setLevelTheme(levelIndex) {
+        const theme = this.themeColors[(levelIndex - 1) % this.themeColors.length];
+        if (!this.scene) return;
+        this.scene.background = new THREE.Color(theme.bg);
+        this.scene.fog.color = new THREE.Color(theme.fog);
+        this.gridHelper.material.color.setHex(theme.grid);
+    },
+
+    updateProgress(redRatio, blueRatio) {
+        // Peta progres 0..1 ke koordinat Z: 18 (Start) -> -20 (Finish)
+        this.redTargetZ = 18 - (Math.min(1, Math.max(0, redRatio)) * 38);
+        this.blueTargetZ = 18 - (Math.min(1, Math.max(0, blueRatio)) * 38);
+    },
+
+    triggerBoost(team) {
+        if (team === 'red') this.redBoost = 1.0;
+        if (team === 'blue') this.blueBoost = 1.0;
+    },
+
+    resize() {
+        const cabinet = document.getElementById('arcade-cabinet');
+        if (!cabinet || !this.renderer) return;
+        const w = cabinet.clientWidth;
+        const h = cabinet.clientHeight;
+        this.renderer.setSize(w, h);
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+    },
+
+    animate() {
+        requestAnimationFrame(() => this.animate());
+        const t = performance.now() * 0.003;
+
+        if (this.redRacer && this.blueRacer) {
+            // Gerak melayang halus (hovering)
+            this.redRacer.position.y = Math.sin(t * 2) * 0.15;
+            this.blueRacer.position.y = Math.cos(t * 2) * 0.15;
+
+            // Interpolasi posisi maju menuju target skor
+            this.redRacer.position.z += (this.redTargetZ - this.redRacer.position.z) * 0.06;
+            this.blueRacer.position.z += (this.blueTargetZ - this.blueRacer.position.z) * 0.06;
+
+            // Efek lonjakan saat menjawab benar
+            if (this.redBoost > 0.01) {
+                this.redRacer.rotation.y += 0.25;
+                this.redBoost *= 0.92;
+            } else {
+                this.redRacer.rotation.y = 0;
+            }
+
+            if (this.blueBoost > 0.01) {
+                this.blueRacer.rotation.y -= 0.25;
+                this.blueBoost *= 0.92;
+            } else {
+                this.blueRacer.rotation.y = 0;
+            }
+
+            // Kamera dinamis mengikuti rata-rata posisi kedua pemain
+            const leadZ = Math.min(this.redRacer.position.z, this.blueRacer.position.z);
+            const desiredCamZ = Math.max(-10, leadZ + 9.5);
+            this.camera.position.z += (desiredCamZ - this.camera.position.z) * 0.05;
+            this.camera.lookAt(0, 1.4, this.camera.position.z - 11);
+        }
+
+        // Animasi Partikel Bintang
+        if (this.particles) {
+            const pos = this.particles.geometry.attributes.position.array;
+            for (let i = 2; i < pos.length; i += 3) {
+                pos[i] += 0.25;
+                if (pos[i] > 30) pos[i] = -30;
+            }
+            this.particles.geometry.attributes.position.needsUpdate = true;
+        }
+
+        this.renderer.render(this.scene, this.camera);
+    }
+};
+
+/**
+ * 4. BANK SOAL & KURIKULUM KODING DAN KECERDASAN ARTIFISIAL (KELAS X SMK)
+ */
+const QuestionBank = {
+    levels: [
+        { level: 1, name: "LEVEL 1 – WARM UP", topic: "Konsep Dasar Koding & Pemrograman" },
+        { level: 2, name: "LEVEL 2 – CODE RUNNER", topic: "Algoritma & Computational Thinking" },
+        { level: 3, name: "LEVEL 3 – LOGIC MASTER", topic: "Variabel, Percabangan & Perulangan" },
+        { level: 4, name: "LEVEL 4 – AI CHALLENGER", topic: "Konsep Artificial Intelligence & Machine Learning" },
+        { level: 5, name: "LEVEL 5 – FINAL RUSH", topic: "Computer Vision, Dataset & Etika AI" }
+    ],
+
+    questions: [
+        // LEVEL 1 - WARM UP
+        {
+            level: 1,
+            q: "Proses menulis instruksi terstruktur menggunakan bahasa pemrograman agar dapat dijalankan oleh komputer disebut...",
+            options: { A: "Koding (Coding)", B: "Desain Grafis", C: "Perakitan Hardware", D: "Kompresi Data" },
+            answer: "A",
+            explanation: "Koding adalah proses menerjemahkan logika penyelesaian masalah ke dalam bahasa pemrograman yang dipahami komputer."
+        },
+        {
+            level: 1,
+            q: "Manakah di bawah ini yang termasuk bahasa pemrograman populer untuk pengembangan Kecerdasan Artifisial (AI)?",
+            options: { A: "HTML", B: "Python", C: "CSS", D: "SQL" },
+            answer: "B",
+            explanation: "Python sangat populer di bidang AI dan Data Science karena sintaksnya mudah dipahami serta memiliki pustaka lengkap."
+        },
+        // LEVEL 2 - CODE RUNNER
+        {
+            level: 2,
+            q: "Urutan langkah-langkah logis dan sistematis untuk menyelesaikan suatu masalah disebut...",
+            options: { A: "Variabel", B: "Algoritma", C: "Compiler", D: "Debugging" },
+            answer: "B",
+            explanation: "Algoritma adalah rangkaian langkah logis yang tersusun sistematis untuk menyelesaikan permasalahan."
+        },
+        {
+            level: 2,
+            q: "Dalam Computational Thinking, teknik memecah masalah besar yang kompleks menjadi bagian-bagian kecil disebut...",
+            options: { A: "Abstraksi", B: "Pengenalan Pola", C: "Dekomposisi", D: "Algoritma" },
+            answer: "C",
+            explanation: "Dekomposisi adalah memecah masalah besar menjadi sub-masalah kecil agar lebih mudah dikelola dan diselesaikan."
+        },
+        // LEVEL 3 - LOGIC MASTER
+        {
+            level: 3,
+            q: "Tempat penyimpanan sementara di memori komputer yang nilainya dapat berubah-ubah saat program berjalan disebut...",
+            options: { A: "Konstanta", B: "Operator", C: "Variabel", D: "Komentar" },
+            answer: "C",
+            explanation: "Variabel berfungsi menyimpan nilai data di memori yang isinya dapat diubah selama eksekusi program."
+        },
+        {
+            level: 3,
+            q: "Struktur kontrol yang digunakan agar program dapat mengambil keputusan berdasarkan kondisi tertentu (Benar/Salah) adalah...",
+            options: { A: "Perulangan (Looping)", B: "Percabangan (If-Else)", C: "Deklarasi Array", D: "Inisialisasi" },
+            answer: "B",
+            explanation: "Percabangan (Conditional/If-Else) memungkinkan program mengeksekusi blok kode berbeda tergantung kondisi logika."
+        },
+        // LEVEL 4 - AI CHALLENGER
+        {
+            level: 4,
+            q: "Cabang ilmu komputer yang membuat mesin mampu meniru kecerdasan manusia dalam belajar dan mengambil keputusan adalah...",
+            options: { A: "Cloud Computing", B: "Cyber Security", C: "Artificial Intelligence", D: "Internet of Things" },
+            answer: "C",
+            explanation: "Artificial Intelligence (Kecerdasan Artifisial) berfokus pada pembuatan sistem cerdas yang mampu meniru kemampuan kognitif manusia."
+        },
+        {
+            level: 4,
+            q: "Kemampuan sistem AI untuk belajar secara otomatis dari kumpulan data pengalaman tanpa diprogram secara eksplisit disebut...",
+            options: { A: "Machine Learning", B: "Web Hosting", C: "Virtual Reality", D: "Blockchain" },
+            answer: "A",
+            explanation: "Machine Learning melatih model menggunakan data agar mampu mengenali pola dan membuat prediksi secara mandiri."
+        },
+        // LEVEL 5 - FINAL RUSH
+        {
+            level: 5,
+            q: "Teknologi AI yang memungkinkan komputer mengenali dan memproses informasi visual dari kamera seperti deteksi gerakan tubuh adalah...",
+            options: { A: "Natural Language Processing", B: "Computer Vision", C: "Speech Synthesis", D: "Robotics Kinematics" },
+            answer: "B",
+            explanation: "Computer Vision melatih komputer untuk melihat, mengidentifikasi, dan memahami objek atau gerakan pada gambar maupun video."
+        },
+        {
+            level: 5,
+            q: "Prinsip etika AI yang mewajibkan sistem AI tidak bersikap diskriminatif terhadap kelompok tertentu akibat data latih yang timpang adalah...",
+            options: { A: "Keadilan (Fairness)", B: "Kecepatan Komputasi", C: "Otomatisasi Penuh", D: "Monetisasi Data" },
+            answer: "A",
+            explanation: "Fairness (keadilan) memastikan model AI bebas dari bias yang merugikan kelompok manusia tertentu."
+        }
+    ],
+
+    addCustomQuestion() {
+        const level = parseInt(document.getElementById('custom-level').value);
+        const answer = document.getElementById('custom-answer').value;
+        const q = document.getElementById('custom-q').value.trim();
+        const A = document.getElementById('custom-a').value.trim();
+        const B = document.getElementById('custom-b').value.trim();
+        const C = document.getElementById('custom-c').value.trim();
+        const D = document.getElementById('custom-d').value.trim();
+
+        if (!q || !A || !B || !C || !D) {
+            showToast("Harap lengkapi seluruh kolom pertanyaan dan pilihan A-D!", "warn");
+            return;
+        }
+
+        this.questions.push({
+            level,
+            q,
+            options: { A, B, C, D },
+            answer,
+            explanation: `Jawaban yang tepat adalah ${answer}: ${ {A,B,C,D}[answer] }.`
+        });
+
+        // Kosongkan input
+        ['custom-q', 'custom-a', 'custom-b', 'custom-c', 'custom-d'].forEach(id => {
+            document.getElementById(id).value = '';
+        });
+
+        document.getElementById('total-questions-info').textContent = `Total Bank Soal: ${this.questions.length} Pertanyaan`;
+        showToast("Pertanyaan kustom berhasil ditambahkan ke arena!", "success");
+    },
+
+    getMatchQuestions() {
+        // Ambil 2 soal per level (total 10 soal berjenjang dari Level 1 ke Level 5)
+        const selected = [];
+        for (let lvl = 1; lvl <= 5; lvl++) {
+            const pool = this.questions.filter(item => item.level === lvl);
+            const shuffled = [...pool].sort(() => Math.random() - 0.5);
+            selected.push(...shuffled.slice(0, 2));
+        }
+        return selected;
+    },
+
+    getSuddenDeathQuestion() {
+        const pool = this.questions.filter(item => item.level >= 4);
+        return pool[Math.floor(Math.random() * pool.length)] || this.questions[0];
+    }
+};
+
+/**
+ * 5. COMPUTER VISION ENGINE (MediaPipe PoseLandmarker Multi-Player)
+ */
+const VisionEngine = {
+    poseLandmarker: null,
+    video: null,
+    overlayCanvas: null,
+    overlayCtx: null,
+    miniCanvas: null,
+    miniCtx: null,
+    stream: null,
+    isRunning: false,
+    simulationMode: false,
+    sensitivity: 1.0,
+
+    // State Deteksi Kedua Tim
+    players: {
+        red: { detected: false, gesture: 'NEUTRAL', mustReturnNeutral: false, lastTriggerTime: 0, neutralRoll: 0 },
+        blue: { detected: false, gesture: 'NEUTRAL', mustReturnNeutral: false, lastTriggerTime: 0, neutralRoll: 0 }
+    },
+
+    async loadModel() {
+        if (this.poseLandmarker) return true;
+        try {
+            // Tunggu modul MediaPipe selesai dimuat
+            let retries = 0;
+            while (!window.MediaPipeVision && retries < 30) {
+                await new Promise(r => setTimeout(r, 200));
+                retries++;
+            }
+            if (!window.MediaPipeVision) throw new Error("Modul MediaPipe gagal dimuat");
+
+            const { PoseLandmarker, FilesetResolver } = window.MediaPipeVision;
+            const vision = await FilesetResolver.forVisionTasks(
+                "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm"
+            );
+
+            this.poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+                baseOptions: {
+                    modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+                    delegate: "GPU"
+                },
+                runningMode: "VIDEO",
+                numPoses: 2, // Mendeteksi 2 pemain sekaligus!
+                minPoseDetectionConfidence: 0.5,
+                minPosePresenceConfidence: 0.5,
+                minTrackingConfidence: 0.5
+            });
+            return true;
+        } catch (err) {
+            console.error("Error memuat model AI Pose:", err);
+            return false;
+        }
+    },
+
+    async initCamera() {
+        this.video = document.getElementById('webcam-video');
+        this.overlayCanvas = document.getElementById('pose-overlay-canvas');
+        this.overlayCtx = this.overlayCanvas.getContext('2d');
+        this.miniCanvas = document.getElementById('mini-cam-canvas');
+        this.miniCtx = this.miniCanvas.getContext('2d');
+
+        const badge = document.getElementById('camera-status-badge');
+        const errorPanel = document.getElementById('camera-error-panel');
+        errorPanel.classList.add('hidden');
+        badge.textContent = "⏳ MEMUAT AI VISION...";
+
+        try {
+            const modelLoaded = await this.loadModel();
+            if (!modelLoaded) throw new Error("Model AI tidak tersedia");
+
+            this.stream = await navigator.mediaDevices.getUserMedia({
+                video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+                audio: false
+            });
+
+            this.video.srcObject = this.stream;
+            await new Promise(resolve => {
+                this.video.onloadedmetadata = () => {
+                    this.video.play();
+                    resolve();
+                };
+            });
+
+            this.simulationMode = false;
+            this.isRunning = true;
+            badge.textContent = "🟢 KAMERA AKTIF (AI POSE READY)";
+            badge.className = "glass-panel px-4 py-2 rounded-xl text-xs md:text-sm font-bold text-emerald-400 border border-emerald-400/40";
+            
+            this.detectLoop();
+        } catch (err) {
+            console.warn("Kamera gagal diaktifkan:", err);
+            badge.textContent = "🔴 KAMERA TERPUTUS / DIBLOKIR";
+            badge.className = "glass-panel px-4 py-2 rounded-xl text-xs md:text-sm font-bold text-rose-400 border border-rose-500/40";
+            errorPanel.classList.remove('hidden');
+        }
+    },
+
+    stopCamera() {
+        this.isRunning = false;
+        if (this.stream) {
+            this.stream.getTracks().forEach(t => t.stop());
+            this.stream = null;
+        }
+    },
+
+    calibrateNeutral() {
+        this.players.red.mustReturnNeutral = false;
+        this.players.blue.mustReturnNeutral = false;
+        showToast("Kalibrasi posisi netral berhasil diterapkan untuk kedua tim!", "success");
+        AudioEngine.playSelect();
+    },
+
+    detectLoop() {
+        if (!this.isRunning) return;
+
+        if (this.video && this.video.readyState >= 2 && this.poseLandmarker) {
+            const now = performance.now();
+            const results = this.poseLandmarker.detectForVideo(this.video, now);
+
+            // Reset deteksi frame ini
+            let foundRed = null;
+            let foundBlue = null;
+
+            if (results && results.landmarks) {
+                for (const landmarks of results.landmarks) {
+                    // Landmark 0 = Hidung (Nose)
+                    // Karena video di-mirror secara visual (scaleX(-1)):
+                    // Koordinat x asli > 0.5 akan tampil di SISI KIRI layar (RED TEAM)
+                    // Koordinat x asli <= 0.5 akan tampil di SISI KANAN layar (BLUE TEAM)
+                    const noseX = landmarks[0].x;
+                    if (noseX > 0.5) {
+                        foundRed = landmarks;
+                    } else {
+                        foundBlue = landmarks;
+                    }
+                }
+            }
+
+            this.processPlayerPose('red', foundRed);
+            this.processPlayerPose('blue', foundBlue);
+            this.drawSkeletons(foundRed, foundBlue);
+            this.updateSetupUI();
+        }
+
+        requestAnimationFrame(() => this.detectLoop());
+    },
+
+    processPlayerPose(team, landmarks) {
+        const state = this.players[team];
+        if (!landmarks) {
+            state.detected = false;
+            state.gesture = 'OUT_OF_ZONE';
+            return;
+        }
+
+        state.detected = true;
+
+        // Landmark MediaPipe Pose:
+        // 0: Nose, 7: Left Ear, 8: Right Ear, 11: Left Shoulder, 12: Right Shoulder, 15: Left Wrist, 16: Right Wrist
+        const nose = landmarks[0];
+        const leftEar = landmarks[7];
+        const rightEar = landmarks[8];
+        const leftShoulder = landmarks[11];
+        const rightShoulder = landmarks[12];
+        const leftWrist = landmarks[15];
+        const rightWrist = landmarks[16];
+
+        // Ambang batas berbasis sensitivitas (semakin sensitif = semakin mudah terpicu)
+        const liftMargin = 0.04 / this.sensitivity;
+        const headTiltMargin = 0.045 / this.sensitivity;
+
+        // Catatan Mirror View:
+        // Tangan kiri fisik pemain (landmark 15) adalah tangan kiri pemain.
+        // Tangan kanan fisik pemain (landmark 16) adalah tangan kanan pemain.
+        const isLeftHandUp = leftWrist.y < (leftShoulder.y - liftMargin);
+        const isRightHandUp = rightWrist.y < (rightShoulder.y - liftMargin);
+
+        // Deteksi kepala miring ke kiri (telinga kiri lebih rendah dari telinga kanan)
+        const earDiffY = leftEar.y - rightEar.y;
+        const isHeadTiltedLeft = earDiffY > headTiltMargin;
+
+        let detectedGesture = 'NEUTRAL';
+        if (isLeftHandUp && isRightHandUp) {
+            detectedGesture = 'C'; // Kedua tangan diangkat
+        } else if (isLeftHandUp) {
+            detectedGesture = 'A'; // Tangan kiri diangkat
+        } else if (isRightHandUp) {
+            detectedGesture = 'B'; // Tangan kanan diangkat
+        } else if (isHeadTiltedLeft) {
+            detectedGesture = 'D'; // Kepala miring ke kiri
+        }
+
+        state.gesture = detectedGesture;
+
+        // Mekanisme Anti-Spam (Cooldown & Wajib Kembali Netral)
+        if (detectedGesture === 'NEUTRAL') {
+            state.mustReturnNeutral = false;
+        } else if (!state.mustReturnNeutral) {
+            const now = Date.now();
+            if (now - state.lastTriggerTime > 650) {
+                state.lastTriggerTime = now;
+                state.mustReturnNeutral = true;
+                GameApp.handlePlayerInput(team, detectedGesture);
+            }
+        }
+    },
+
+    drawSkeletons(redLm, blueLm) {
+        // Gambar pada Setup Overlay Canvas
+        const activeCanvas = GameApp.currentScreen === 'setup' ? this.overlayCanvas : this.miniCanvas;
+        const ctx = GameApp.currentScreen === 'setup' ? this.overlayCtx : this.miniCtx;
+        if (!activeCanvas || !ctx) return;
+
+        activeCanvas.width = activeCanvas.clientWidth || 640;
+        activeCanvas.height = activeCanvas.clientHeight || 360;
+        const w = activeCanvas.width;
+        const h = activeCanvas.height;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Jika di layar game, gambar juga frame video mini yang sudah di-mirror
+        if (GameApp.currentScreen === 'game' && this.video && !this.simulationMode) {
+            ctx.save();
+            ctx.scale(-1, 1);
+            ctx.drawImage(this.video, -w, 0, w, h);
+            ctx.restore();
+        }
+
+        const drawPlayer = (lm, color) => {
+            if (!lm) return;
+            const connections = [
+                [11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [7, 8]
+            ];
+            ctx.strokeStyle = color;
+            ctx.lineWidth = GameApp.currentScreen === 'setup' ? 4 : 2;
+
+            connections.forEach(([i, j]) => {
+                const p1 = lm[i];
+                const p2 = lm[j];
+                if (p1 && p2) {
+                    ctx.beginPath();
+                    // Mirror koordinat X: (1 - x) * w
+                    ctx.moveTo((1 - p1.x) * w, p1.y * h);
+                    ctx.lineTo((1 - p2.x) * w, p2.y * h);
+                    ctx.stroke();
+                }
+            });
+
+            // Titik Landmark Utama (Hidung, Telinga, Bahu, Pergelangan Tangan)
+            [0, 7, 8, 11, 12, 15, 16].forEach(idx => {
+                const pt = lm[idx];
+                if (!pt) return;
+                ctx.fillStyle = idx === 0 ? '#fbbf24' : '#ffffff';
+                ctx.beginPath();
+                ctx.arc((1 - pt.x) * w, pt.y * h, GameApp.currentScreen === 'setup' ? 6 : 3, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        };
+
+        drawPlayer(redLm, '#ff2a5f');
+        drawPlayer(blueLm, '#00d2ff');
+    },
+
+    updateSetupUI() {
+        if (GameApp.currentScreen !== 'setup') return;
+
+        const redReady = this.players.red.detected || this.simulationMode;
+        const blueReady = this.players.blue.detected || this.simulationMode;
+
+        const redStatus = document.getElementById('red-detect-status');
+        const blueStatus = document.getElementById('blue-detect-status');
+        const redPreview = document.getElementById('red-gesture-preview');
+        const bluePreview = document.getElementById('blue-gesture-preview');
+        const startBtn = document.getElementById('btn-start-battle');
+
+        const gestureLabels = {
+            NEUTRAL: 'POSISI NETRAL ✔',
+            A: 'JAWABAN A (TANGAN KIRI)',
+            B: 'JAWABAN B (TANGAN KANAN)',
+            C: 'JAWABAN C (KEDUA TANGAN)',
+            D: 'JAWABAN D (KEPALA MIRING)',
+            OUT_OF_ZONE: 'DI LUAR ZONA!'
+        };
+
+        if (redReady) {
+            redStatus.textContent = "SIAP (TERDETEKSI) ✔";
+            redStatus.className = "px-3 py-1 rounded-full text-xs font-bold bg-emerald-500 text-slate-950";
+            redPreview.textContent = this.simulationMode ? "SIMULASI AKTIF" : (gestureLabels[this.players.red.gesture] || 'NETRAL');
+        } else {
+            redStatus.textContent = "MENCARI PEMAIN...";
+            redStatus.className = "px-3 py-1 rounded-full text-xs font-bold bg-black/70 text-rose-300 border border-rose-500";
+            redPreview.textContent = "SILAKAN BERDIRI DI ZONA KIRI";
+        }
+
+        if (blueReady) {
+            blueStatus.textContent = "SIAP (TERDETEKSI) ✔";
+            blueStatus.className = "px-3 py-1 rounded-full text-xs font-bold bg-emerald-500 text-slate-950";
+            bluePreview.textContent = this.simulationMode ? "SIMULASI AKTIF" : (gestureLabels[this.players.blue.gesture] || 'NETRAL');
+        } else {
+            blueStatus.textContent = "MENCARI PEMAIN...";
+            blueStatus.className = "px-3 py-1 rounded-full text-xs font-bold bg-black/70 text-cyan-300 border border-cyan-500";
+            bluePreview.textContent = "SILAKAN BERDIRI DI ZONA KANAN";
+        }
+
+        // Aktifkan tombol mulai hanya jika KEDUA pemain terdeteksi (atau mode simulasi)
+        startBtn.disabled = !(redReady && blueReady);
+    }
+};
+
+/**
+ * 6. GAME CONTROLLER UTAMA (STATE & ALUR PERTANDINGAN)
+ */
+const GameApp = {
+    currentScreen: 'splash',
+    roundDuration: 10,
+    timeLeft: 10,
+    timerInterval: null,
+    matchQuestions: [],
+    currentQIndex: 0,
+    activeQuestion: null,
+    questionStartTime: 0,
+    roundLocked: false,
+    isSuddenDeath: false,
+    historyLog: [],
+    teams: {
+        red: { score: 0, correct: 0, combo: 1, bonus: 0, answeredThisRound: false, chosenOption: null, responseTime: 0 },
+        blue: { score: 0, correct: 0, combo: 1, bonus: 0, answeredThisRound: false, chosenOption: null, responseTime: 0 }
+    },
+
+    switchScreen(screenId) {
+        document.querySelectorAll('.ui-screen').forEach(el => el.classList.remove('active'));
+        const target = document.getElementById(`screen-${screenId}`);
+        if (target) {
+            target.classList.add('active');
+            this.currentScreen = screenId;
+        }
+    },
+
+    enterHomeFromSplash() {
+        AudioEngine.init(true).then(() => AudioEngine.playSelect());
+        this.switchScreen('menu');
+    },
+
+    openModal(id) {
+        AudioEngine.playClick();
+        document.getElementById(id).classList.remove('hidden');
+    },
+
+    closeModal(id) {
+        AudioEngine.playClick();
+        document.getElementById(id).classList.add('hidden');
+    },
+
+    updateSettings() {
+        const sens = parseFloat(document.getElementById('input-sensitivity').value);
+        const timer = parseInt(document.getElementById('input-timer').value);
+        VisionEngine.sensitivity = sens;
+        this.roundDuration = timer;
+        document.getElementById('sens-val').textContent = `${sens >= 1.2 ? 'Tinggi' : sens <= 0.8 ? 'Rendah' : 'Sedang'} (${sens.toFixed(1)}x)`;
+        document.getElementById('time-val').textContent = `${timer} Detik`;
+    },
+
+    goToSetup() {
+        AudioEngine.playClick();
+        this.switchScreen('setup');
+        VisionEngine.initCamera();
+    },
+
+    enableSimulationMode() {
+        AudioEngine.playSelect();
+        VisionEngine.simulationMode = true;
+        document.getElementById('camera-error-panel').classList.add('hidden');
+        document.getElementById('camera-status-badge').textContent = "⌨️ MODE SIMULASI KEYBOARD AKTIF";
+        document.getElementById('camera-status-badge').className = "glass-panel px-4 py-2 rounded-xl text-xs md:text-sm font-bold text-amber-300 border border-amber-400/40";
+        VisionEngine.updateSetupUI();
+        showToast("Mode Simulasi aktif! RED: [A,S,D,W] | BLUE: [J,K,L,I]", "info");
+    },
+
+    backToMenu() {
+        AudioEngine.playClick();
+        clearInterval(this.timerInterval);
+        VisionEngine.stopCamera();
+        Arena3D.setLevelTheme(1);
+        Arena3D.updateProgress(0, 0);
+        this.switchScreen('menu');
+    },
+
+    pauseToMenu() {
+        this.backToMenu();
+    },
+
+    startMatch() {
+        AudioEngine.playSelect();
+        this.matchQuestions = QuestionBank.getMatchQuestions();
+        this.currentQIndex = 0;
+        this.isSuddenDeath = false;
+        this.historyLog = [];
+
+        // Reset skor kedua tim
+        ['red', 'blue'].forEach(t => {
+            this.teams[t] = { score: 0, correct: 0, combo: 1, bonus: 0, answeredThisRound: false, chosenOption: null, responseTime: 0 };
+        });
+
+        Arena3D.updateProgress(0, 0);
+        this.switchScreen('game');
+
+        // Tampilkan indikator keyboard jika mode simulasi
+        const simHint = document.getElementById('sim-controls-hint');
+        if (VisionEngine.simulationMode) {
+            simHint.classList.remove('hidden');
+        } else {
+            simHint.classList.add('hidden');
+        }
+
+        this.updateHUD();
+        this.showLevelTransition(1, () => this.loadQuestion());
+    },
+
+    showLevelTransition(levelNum, callback) {
+        const lvlInfo = QuestionBank.levels.find(l => l.level === levelNum) || QuestionBank.levels[0];
+        Arena3D.setLevelTheme(levelNum);
+
+        const overlay = document.getElementById('round-overlay');
+        document.getElementById('overlay-subtitle').textContent = `MEMASUKI ARENA BARU`;
+        document.getElementById('overlay-title').textContent = lvlInfo.name;
+        document.getElementById('overlay-desc').textContent = `Fokus Materi: ${lvlInfo.topic}`;
+        document.getElementById('overlay-explanation').classList.add('hidden');
+
+        overlay.classList.remove('hidden');
+        AudioEngine.playSelect();
+
+        setTimeout(() => {
+            overlay.classList.add('hidden');
+            if (callback) callback();
+        }, 2200);
+    },
+
+    loadQuestion() {
+        this.roundLocked = false;
+        const qData = this.isSuddenDeath
+            ? QuestionBank.getSuddenDeathQuestion()
+            : this.matchQuestions[this.currentQIndex];
+
+        if (!qData) {
+            this.finishMatch();
+            return;
+        }
+
+        this.activeQuestion = qData;
+        this.questionStartTime = Date.now();
+        this.timeLeft = this.roundDuration;
+
+        // Wajibkan pemain kembali netral sebelum menjawab soal baru
+        VisionEngine.players.red.mustReturnNeutral = false;
+        VisionEngine.players.blue.mustReturnNeutral = false;
+
+        this.teams.red.answeredThisRound = false;
+        this.teams.red.chosenOption = null;
+        this.teams.blue.answeredThisRound = false;
+        this.teams.blue.chosenOption = null;
+
+        // Perbarui UI Pertanyaan
+        const lvlInfo = QuestionBank.levels.find(l => l.level === qData.level) || QuestionBank.levels[0];
+        document.getElementById('level-badge').textContent = this.isSuddenDeath ? "⚡ SUDDEN DEATH ⚡" : lvlInfo.name;
+        document.getElementById('level-topic').textContent = `Materi: ${lvlInfo.topic}`;
+        document.getElementById('question-counter').textContent = this.isSuddenDeath
+            ? "PENENTU"
+            : `SOAL ${this.currentQIndex + 1}/${this.matchQuestions.length}`;
+
+        document.getElementById('sudden-death-banner').classList.toggle('hidden', !this.isSuddenDeath);
+        document.getElementById('question-text').textContent = qData.q;
+
+        ['A', 'B', 'C', 'D'].forEach(opt => {
+            document.getElementById(`opt-text-${opt}`).textContent = qData.options[opt];
+            const card = document.getElementById(`opt-card-${opt}`);
+            card.className = "glass-panel rounded-xl p-3 md:p-4 border-2 border-white/15 flex items-center justify-between transition-all duration-200";
+            document.getElementById(`badge-red-${opt}`).classList.add('hidden');
+            document.getElementById(`badge-blue-${opt}`).classList.add('hidden');
+        });
+
+        document.getElementById('red-live-action').textContent = "SIAP MENJAWAB...";
+        document.getElementById('blue-live-action').textContent = "SIAP MENJAWAB...";
+
+        this.updateTimerUI();
+        clearInterval(this.timerInterval);
+        this.timerInterval = setInterval(() => {
+            this.timeLeft--;
+            this.updateTimerUI();
+            if (this.timeLeft <= 3 && this.timeLeft > 0) {
+                AudioEngine.playTick(true);
+            } else if (this.timeLeft > 0) {
+                AudioEngine.playTick(false);
+            }
+
+            if (this.timeLeft <= 0) {
+                clearInterval(this.timerInterval);
+                this.evaluateRound();
+            }
+        }, 1000);
+    },
+
+    updateTimerUI() {
+        const box = document.getElementById('timer-box');
+        box.textContent = this.timeLeft;
+        if (this.timeLeft <= 3) {
+            box.classList.add('text-rose-500', 'animate-pulse');
+            box.classList.remove('text-amber-400');
+        } else {
+            box.classList.remove('text-rose-500', 'animate-pulse');
+            box.classList.add('text-amber-400');
+        }
+    },
+
+    handlePlayerInput(team, option) {
+        if (this.currentScreen !== 'game' || this.roundLocked) return;
+        const player = this.teams[team];
+        if (player.answeredThisRound) return; // Hanya dihitung satu kali per ronde
+
+        player.answeredThisRound = true;
+        player.chosenOption = option;
+        player.responseTime = (Date.now() - this.questionStartTime) / 1000;
+
+        AudioEngine.playSelect();
+
+        // Tampilkan indikator pilihan pada kartu jawaban
+        document.getElementById(`badge-${team}-${option}`).classList.remove('hidden');
+        const statusEl = document.getElementById(`${team}-live-action`);
+        statusEl.textContent = `MEMILIH JAWABAN [ ${option} ] ✔`;
+
+        // Jika kedua pemain sudah menjawab, langsung evaluasi ronde tanpa menunggu timer habis
+        if (this.teams.red.answeredThisRound && this.teams.blue.answeredThisRound) {
+            clearInterval(this.timerInterval);
+            setTimeout(() => this.evaluateRound(), 450);
+        }
+    },
+
+    evaluateRound() {
+        if (this.roundLocked) return;
+        this.roundLocked = true;
+
+        const correctOpt = this.activeQuestion.answer;
+
+        // Sorot jawaban benar (hijau) & jawaban salah (merah)
+        ['A', 'B', 'C', 'D'].forEach(opt => {
+            const card = document.getElementById(`opt-card-${opt}`);
+            if (opt === correctOpt) {
+                card.classList.add('border-emerald-400', 'bg-emerald-500/25', 'scale-[1.02]');
+            } else if (this.teams.red.chosenOption === opt || this.teams.blue.chosenOption === opt) {
+                card.classList.add('border-rose-500', 'bg-rose-500/20');
+            }
+        });
+
+        let anyCorrect = false;
+
+        ['red', 'blue'].forEach(team => {
+            const p = this.teams[team];
+            if (p.chosenOption === correctOpt) {
+                anyCorrect = true;
+                p.correct++;
+
+                // Hitung bonus kecepatan (maksimal +50 poin)
+                const timeRatio = Math.max(0, (this.roundDuration - p.responseTime) / this.roundDuration);
+                const speedBonus = Math.round(timeRatio * 50);
+
+                // Hitung poin dengan combo multiplier
+                const basePoints = 100;
+                const comboBonus = (p.combo - 1) * 25;
+                const totalEarned = basePoints + speedBonus + comboBonus;
+
+                p.score += totalEarned;
+                p.bonus += (speedBonus + comboBonus);
+                p.combo = Math.min(5, p.combo + 1);
+
+                Arena3D.triggerBoost(team);
+                document.getElementById(`${team}-live-action`).textContent = `BENAR! +${totalEarned} POIN 🔥`;
+            } else {
+                p.combo = 1; // Reset combo jika salah atau tidak menjawab
+                document.getElementById(`${team}-live-action`).textContent = p.chosenOption ? `SALAH (${p.chosenOption})` : `WAKTU HABIS!`;
+            }
+        });
+
+        if (anyCorrect) {
+            AudioEngine.playCorrect();
+        } else {
+            AudioEngine.playWrong();
+        }
+
+        // Simpan ke riwayat pertandingan
+        this.historyLog.push({
+            q: this.activeQuestion.q,
+            correctOpt,
+            correctText: this.activeQuestion.options[correctOpt],
+            redAns: this.teams.red.chosenOption || '-',
+            blueAns: this.teams.blue.chosenOption || '-'
+        });
+
+        this.updateHUD();
+
+        // Tampilkan pembahasan singkat sebelum lanjut soal berikutnya
+        setTimeout(() => {
+            const overlay = document.getElementById('round-overlay');
+            document.getElementById('overlay-subtitle').textContent = `JAWABAN BENAR: ${correctOpt}`;
+            document.getElementById('overlay-title').textContent = this.activeQuestion.options[correctOpt];
+            document.getElementById('overlay-desc').textContent = "";
+            const expBox = document.getElementById('overlay-explanation');
+            expBox.textContent = `💡 ${this.activeQuestion.explanation}`;
+            expBox.classList.remove('hidden');
+            overlay.classList.remove('hidden');
+
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                this.nextStep();
+            }, 2400);
+        }, 900);
+    },
+
+    nextStep() {
+        if (this.isSuddenDeath) {
+            // Jika skor masih sama di sudden death, ulangi soal sudden death
+            if (this.teams.red.score === this.teams.blue.score) {
+                this.loadQuestion();
+            } else {
+                this.finishMatch();
+            }
+            return;
+        }
+
+        const prevLevel = this.matchQuestions[this.currentQIndex]?.level || 1;
+        this.currentQIndex++;
+
+        if (this.currentQIndex >= this.matchQuestions.length) {
+            // Cek jika skor seri -> Masuk Babak SUDDEN DEATH
+            if (this.teams.red.score === this.teams.blue.score) {
+                this.isSuddenDeath = true;
+                showToast("SKOR SERI! MEMASUKI BABAK SUDDEN DEATH!", "warn");
+                this.loadQuestion();
+            } else {
+                this.finishMatch();
+            }
+            return;
+        }
+
+        const nextLevel = this.matchQuestions[this.currentQIndex].level;
+        if (nextLevel !== prevLevel) {
+            this.showLevelTransition(nextLevel, () => this.loadQuestion());
+        } else {
+            this.loadQuestion();
+        }
+    },
+
+    updateHUD() {
+        const totalQ = Math.max(1, this.matchQuestions.length);
+
+        ['red', 'blue'].forEach(team => {
+            const p = this.teams[team];
+            document.getElementById(`${team}-score`).textContent = p.score;
+            document.getElementById(`${team}-correct`).textContent = p.correct;
+            document.getElementById(`${team}-combo-badge`).textContent = `COMBO x${p.combo}`;
+            const pct = Math.min(100, Math.max(5, Math.round((p.correct / totalQ) * 100)));
+            document.getElementById(`${team}-progress-bar`).style.width = `${pct}%`;
+        });
+
+        Arena3D.updateProgress(this.teams.red.correct / totalQ, this.teams.blue.correct / totalQ);
+    },
+
+    finishMatch() {
+        clearInterval(this.timerInterval);
+        AudioEngine.playVictory();
+        this.switchScreen('results');
+
+        const red = this.teams.red;
+        const blue = this.teams.blue;
+        const totalAnswered = Math.max(1, this.historyLog.length);
+
+        const redWins = red.score > blue.score;
+        const winnerName = redWins ? "RED TEAM" : "BLUE TEAM";
+        const headline = document.getElementById('winner-headline');
+        headline.textContent = `🏆 JUARA 1: ${winnerName}! 🏆`;
+        headline.className = `font-orbitron font-black text-4xl md:text-6xl ${redWins ? 'text-[#ff2a5f] text-glow-red' : 'text-[#00d2ff] text-glow-blue'}`;
+
+        // Update kartu hasil RED
+        document.getElementById('final-red-score').textContent = red.score;
+        document.getElementById('final-red-correct').textContent = `${red.correct}/${totalAnswered}`;
+        document.getElementById('final-red-acc').textContent = `${Math.round((red.correct / totalAnswered) * 100)}%`;
+        document.getElementById('final-red-bonus').textContent = `+${red.bonus}`;
+        document.getElementById('badge-rank-red').textContent = redWins ? "👑 JUARA 1" : "🥈 JUARA 2";
+        document.getElementById('badge-rank-red').className = redWins
+            ? "px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-orbitron font-black text-xs"
+            : "px-3 py-1 rounded-full bg-slate-700 text-white font-orbitron font-bold text-xs";
+
+        // Update kartu hasil BLUE
+        document.getElementById('final-blue-score').textContent = blue.score;
+        document.getElementById('final-blue-correct').textContent = `${blue.correct}/${totalAnswered}`;
+        document.getElementById('final-blue-acc').textContent = `${Math.round((blue.correct / totalAnswered) * 100)}%`;
+        document.getElementById('final-blue-bonus').textContent = `+${blue.bonus}`;
+        document.getElementById('badge-rank-blue').textContent = !redWins ? "👑 JUARA 1" : "🥈 JUARA 2";
+        document.getElementById('badge-rank-blue').className = !redWins
+            ? "px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-orbitron font-black text-xs"
+            : "px-3 py-1 rounded-full bg-slate-700 text-white font-orbitron font-bold text-xs";
+
+        // Bangun daftar rekap jawaban
+        const reviewList = document.getElementById('review-list');
+        reviewList.innerHTML = this.historyLog.map((item, idx) => `
+            <div class="bg-white/5 p-3.5 rounded-xl border border-white/10">
+                <div class="font-bold text-white mb-1">${idx + 1}. ${item.q}</div>
+                <div class="flex flex-wrap justify-between text-xs gap-2">
+                    <span class="text-emerald-400 font-bold">Kunci: [${item.correctOpt}] ${item.correctText}</span>
+                    <div>
+                        <span class="px-2 py-0.5 rounded ${item.redAns === item.correctOpt ? 'bg-emerald-500/30 text-emerald-300' : 'bg-rose-500/30 text-rose-300'} mr-1">
+                            RED: ${item.redAns}
+                        </span>
+                        <span class="px-2 py-0.5 rounded ${item.blueAns === item.correctOpt ? 'bg-emerald-500/30 text-emerald-300' : 'bg-rose-500/30 text-rose-300'}">
+                            BLUE: ${item.blueAns}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+
+        this.launchConfetti();
+    },
+
+    launchConfetti() {
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = canvas.clientWidth;
+        canvas.height = canvas.clientHeight;
+
+        const pieces = Array.from({ length: 120 }, () => ({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height - canvas.height,
+            w: Math.random() * 10 + 5,
+            h: Math.random() * 6 + 4,
+            color: ['#ff2a5f', '#00d2ff', '#fbbf24', '#10b981', '#a855f7'][Math.floor(Math.random() * 5)],
+            vy: Math.random() * 3 + 2,
+            vx: (Math.random() - 0.5) * 2,
+            rot: Math.random() * 360
+        }));
+
+        const renderConfetti = () => {
+            if (this.currentScreen !== 'results') return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            pieces.forEach(p => {
+                p.y += p.vy;
+                p.x += p.vx;
+                p.rot += 4;
+                if (p.y > canvas.height) p.y = -10;
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rot * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                ctx.restore();
+            });
+            requestAnimationFrame(renderConfetti);
+        };
+        renderConfetti();
+    }
+};
+
+/**
+ * 7. KONTROL SIMULASI KEYBOARD (Untuk Pengujian Cepat Tanpa Kamera)
+ */
+window.addEventListener('keydown', (e) => {
+    if (GameApp.currentScreen !== 'game') return;
+    const key = e.key.toUpperCase();
+    // Kontrol Simulasi RED TEAM: A, S, D, W -> Pilihan A, B, C, D
+    const redMap = { 'A': 'A', 'S': 'B', 'D': 'C', 'W': 'D' };
+    // Kontrol Simulasi BLUE TEAM: J, K, L, I -> Pilihan A, B, C, D
+    const blueMap = { 'J': 'A', 'K': 'B', 'L': 'C', 'I': 'D' };
+
+    if (redMap[key]) GameApp.handlePlayerInput('red', redMap[key]);
+    if (blueMap[key]) GameApp.handlePlayerInput('blue', blueMap[key]);
+});
+
+/**
+ * 8. INISIALISASI SAAT HALAMAN SELESAI DIMUAT
+ */
+window.onload = function () {
+    Arena3D.init();
+    document.getElementById('total-questions-info').textContent = `Total Bank Soal: ${QuestionBank.questions.length} Pertanyaan`;
+    
+    // Pemicu otomatis backsound saat halaman dimuat atau pada klik pertama di mana saja
+    AudioEngine.init(true);
+    const unlockAudioOnFirstInteraction = () => {
+        if (!AudioEngine.muted) {
+            AudioEngine.init(true);
+        }
+        window.removeEventListener('pointerdown', unlockAudioOnFirstInteraction);
+        window.removeEventListener('keydown', unlockAudioOnFirstInteraction);
+    };
+    window.addEventListener('pointerdown', unlockAudioOnFirstInteraction);
+    window.addEventListener('keydown', unlockAudioOnFirstInteraction);
+};
+</script>
+</body>
+</html>
